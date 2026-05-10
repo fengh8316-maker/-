@@ -1,0 +1,30 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #1a1a1a;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  font-family: 'STKaiti', 'KaiTi', 'SimKai', 'Microsoft YaHei', serif;
+  overflow: hidden;
+}
+
+#game-wrapper {
+  background: #2a2a2a;
+  border-radius: 12px;
+  box-shadow: 0 0 40px rgba(180, 40, 40, 0.3), 0 0 80px rgba(0, 0, 0, 0.5);
+  padding: 4px;
+}
+
+#gameCanvas {
+  display: block;
+  width: 800px;
+  height: 600px;
+  border-radius: 8px;
+  cursor: crosshair;
+}

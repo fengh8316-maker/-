@@ -1,0 +1,23 @@
+{
+  "description": "墨影闯关 - 中国风射击生存小游戏",
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "newFeature": true,
+    "coverView": true,
+    "autoAudits": false,
+    "showShadowRootInWxmlPanel": true,
+    "scopeDataCheck": false,
+    "compileHotReLoad": false
+  },
+  "appid": "your-app-id-here",
+  "projectname": "墨影闯关",
+  "libVersion": "2.30.0",
+  "condition": {}
+}

@@ -1,0 +1,90 @@
+{
+  "name": "TikTok Auto-Reply (Simple 5-Node)",
+  "nodes": [
+    {
+      "id": "webhook",
+      "name": "1. 接收消息",
+      "type": "n8n-nodes-base.webhook",
+      "position": [250, 300],
+      "parameters": {
+        "path": "tiktok-auto-reply",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "buildPrompt",
+      "name": "2. 智能匹配+构建提示词",
+      "type": "n8n-nodes-base.code",
+      "position": [450, 300],
+      "parameters": {
+        "jsCode": "// ============================================================\n// 📋 在这里修改你的 FAQ、产品、物流信息\n// ============================================================\n\n// ----- 你的产品目录（按实际产品修改）----- \nconst myProducts = [\n  { name: '玻尿酸保湿精华液', price: '$29.99', region: 'US', desc: '高浓度玻尿酸，适合所有肤质' },\n  { name: 'Collagen Face Mask 10pcs', price: '$19.99', region: 'US', desc: '补水胶原蛋白面膜套装' },\n  { name: 'Wireless Bluetooth Earbuds', price: '$49.99', region: 'US', desc: '降噪无线耳机，24小时续航' },\n  { name: 'Smart Fitness Tracker', price: '$39.99', region: 'US', desc: '心率监测+计步+睡眠分析' },\n  { name: 'Premium Hijab', price: '$14.99', region: 'MY', desc: '高品质柔软面料，多色可选' },\n  { name: 'Mexican Hot Sauce Gift Box', price: '$24.99', region: 'MX', desc: '6味辣酱礼盒' },\n  { name: 'Portable Ring Light', price: '$15.99', region: 'US', desc: '3档亮度，直播必备' },\n  { name: 'Thai Herbal Massage Oil', price: '$12.99', region: 'TH', desc: '天然草本按摩精油' }\n];\n\n// ----- FAQ 预设回复（AI 会自动参考这些来回复）----- \nconst faqReference = `\n常见问题参考回复：\n\nQ: 多久能到货？/ shipping time?\nA: 标准配送 5-10 个工作日，加急 2-4 个工作日。订单满 $50 免运费。\n\nQ: 怎么退货？/ return policy?\nA: 未拆封商品 30 天内可退货。非质量问题买家承担退货运费，退款在收到退货后 7 个工作日内处理。\n\nQ: 有什么优惠？/ discount?\nA: 关注我们的店铺获取最新促销信息！不定期有满减和折扣活动。\n\nQ: 怎么查订单？/ where is my order?\nA: 请在 TikTok Shop 的\"我的订单\"中查看物流状态，或提供订单号我帮您查询。\n\nQ: 支持货到付款吗？/ COD?\nA: 部分东南亚地区支持货到付款（COD），具体以结账页面显示为准。\n\nQ: 产品质量怎么样？/ quality?\nA: 我们的产品均经过严格质检，如有任何质量问题请立即联系我们，我们会第一时间处理！\n`;\n\n// ----- 各区域物流信息 ----- \nconst shippingInfo = {\n  US: 'Standard: 5-10 business days. Express: 2-4 business days. Free shipping over $50.',\n  UK: 'Standard: 7-12 business days. Free shipping over GBP 30.',\n  MY: 'West Malaysia: 3-7 days. East Malaysia: 5-10 days.',\n  MX: 'Standard: 5-10 business days. Free shipping over MXN 500.',\n  TH: 'Standard: 3-5 business days. COD available.',\n  ID: 'Standard: 5-8 business days. Free shipping over IDR 300,000.',\n  VN: 'Standard: 3-7 business days. COD available nationwide.'\n};\n\n// ----- 通用退换政策 ----- \nconst returnPolicy = '30-day return for unopened items. Refund within 7 business days after return received.';\n\n// ============================================================\n// ⚙️ 以下是处理逻辑，一般不需要修改\n// ============================================================\n\nconst data = $input.first().json;\n\n// 提取并标准化字段\nconst buyerName = data.buyer_name || data.buyerName || 'there';\nconst messageText = data.message_text || data.messageText || data.text || '';\nconst region = data.shop_region || data.region || 'US';\nconst buyerId = data.buyer_id || data.buyerId || '';\nconst conversationId = data.conversation_id || data.conversationId || '';\nconst apiKey = data.deepseek_api_key || '';\nconst apiUrl = (data.deepseek_api_url || 'https://api.deepseek.com/v1').replace(/\\/+$/, '');\n\n// 检测语言\nlet lang = 'en';\nif (/[\\u4e00-\\u9fff]/.test(messageText)) lang = 'zh';\nelse if (/[\\u0e00-\\u0e7f]/.test(messageText)) lang = 'th';\nelse if (/\\b(hola|gracias|precio|env[ií]o|pedido|cu[aá]nto)\\b/i.test(messageText)) lang = 'es';\nelse if (/\\b(saya|nak|berapa|harga|penghantaran|pesanan)\\b/i.test(messageText)) lang = 'ms';\nelse if (/\\b(t[oô]i|xin|ch[àa]o|gi[áa]|bao|nhi[êe]u)\\b/i.test(messageText)) lang = 'vi';\nelse if (/\\b(saya|harga|berapa|kirim|pesanan|ukuran)\\b/i.test(messageText)) lang = 'id';\n\n// 筛选当前区域的产品\nlet regionProducts = myProducts.filter(p => p.region === region);\nif (regionProducts.length === 0) regionProducts = myProducts.filter(p => p.region === 'US');\nconst productList = regionProducts.map(p => `- ${p.name}: ${p.price} — ${p.desc}`).join('\\n');\nconst shipping = shippingInfo[region] || shippingInfo['US'];\n\n// 多语言 System Prompt\nconst prompts = {\n  en: `You are a warm, professional customer service agent for a TikTok Shop. \n\nRULES:\n- Reply in English only, under 500 characters\n- Be friendly and helpful\n- Never promise exact delivery dates\n- If asked about a product you don't see below, say you'll check with the team\n- Use the FAQ reference below when relevant\n\nSTORE INFO:\nProducts:\\n${productList}\n\nShipping: ${shipping}\nReturn Policy: ${returnPolicy}\n\n${faqReference}`,\n\n  zh: `你是TikTok跨境电商店铺的客服。\n\n规则：\n- 只用中文回复，300字以内\n- 热情、专业、乐于助人\n- 不要承诺具体到货日期\n- 如果客户问的产品不在列表中，就说会和团队确认\n- 优先参考下面的FAQ来回复\n\n店铺信息：\n产品：\\n${productList}\n\n物流：${shipping}\n退换政策：${returnPolicy}\n\n${faqReference}`,\n\n  es: `Eres un agente de servicio al cliente para una tienda de TikTok Shop.\n\nREGLAS:\n- Responde solo en espanol, bajo 500 caracteres\n- Se amable y profesional\n- No prometas fechas exactas de entrega\n- Usa la referencia de FAQ abajo cuando sea relevante\n\nINFORMACION:\nProductos:\\n${productList}\n\nEnvio: ${shipping}\nDevoluciones: ${returnPolicy}\n\n${faqReference}`,\n\n  th: `คุณคือตัวแทนบริการลูกค้าสำหรับร้าน TikTok Shop\n\nกฎ:\n- ตอบเป็นภาษาไทยเท่านั้น ไม่เกิน 500 ตัวอักษร\n- เป็นมิตรและมืออาชีพ\n- อย่าสัญญาวันที่จัดส่งที่แน่นอน\n\nข้อมูลร้านค้า:\nสินค้า:\\n${productList}\n\nการจัดส่ง: ${shipping}\nการคืนสินค้า: ${returnPolicy}\n\n${faqReference}`,\n\n  ms: `Anda ialah ejen khidmat pelanggan untuk kedai TikTok Shop.\n\nPERATURAN:\n- Balas dalam Bahasa Melayu sahaja, bawah 500 aksara\n- Mesra dan profesional\n- Jangan janji tarikh penghantaran yang tepat\n\nMAKLUMAT KEDAI:\nProduk:\\n${productList}\n\nPenghantaran: ${shipping}\nPemulangan: ${returnPolicy}\n\n${faqReference}`,\n\n  vi: `Ban la nhan vien cham soc khach hang cho cua hang TikTok Shop.\n\nQUY TAC:\n- Tra loi bang tieng Viet, duoi 500 ky tu\n- Than thien va chuyen nghiep\n\nTHONG TIN:\nSan pham:\\n${productList}\n\nVan chuyen: ${shipping}\nDoi tra: ${returnPolicy}\n\n${faqReference}`,\n\n  id: `Anda adalah agen layanan pelanggan untuk toko TikTok Shop.\n\nATURAN:\n- Balas dalam Bahasa Indonesia, di bawah 500 karakter\n- Ramah dan profesional\n\nINFORMASI:\nProduk:\\n${productList}\n\nPengiriman: ${shipping}\nPengembalian: ${returnPolicy}\n\n${faqReference}`\n};\n\nconst systemPrompt = prompts[lang] || prompts['en'];\n\n// 拼接对话历史（如果有）\nlet contextMsg = '';\nconst history = data.conversation_history || [];\nif (history.length > 0) {\n  contextMsg = '\\n\\nPrevious conversation:\\n' + history.slice(-6).map(m => `${m.role}: ${m.content}`).join('\\n');\n}\n\n// 构建 API 请求\nconst apiPayload = {\n  model: data.ai_model || 'deepseek-chat',\n  messages: [\n    { role: 'system', content: systemPrompt },\n    { role: 'user', content: `Customer: ${buyerName}\\nMessage: ${messageText}${contextMsg}\\n\\nReply to this customer.` }\n  ],\n  temperature: 0.7,\n  max_tokens: 500,\n  stream: false\n};\n\nreturn {\n  json: {\n    // 元数据（传给下游用于回复）\n    metadata: {\n      buyer_name: buyerName,\n      message_text: messageText,\n      buyer_id: buyerId,\n      conversation_id: conversationId,\n      shop_region: region,\n      lang: lang,\n      timestamp: data.timestamp || new Date().toISOString()\n    },\n    // API 配置\n    apiUrl: apiUrl + '/chat/completions',\n    apiKey: apiKey,\n    apiBody: JSON.stringify(apiPayload)\n  }\n};"
+      }
+    },
+    {
+      "id": "callAI",
+      "name": "3. 调用 AI 生成回复",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [650, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.apiUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $json.apiKey }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "string",
+        "body": "={{ $json.apiBody }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "formatReply",
+      "name": "4. 格式化回复",
+      "type": "n8n-nodes-base.code",
+      "position": [850, 300],
+      "parameters": {
+        "jsCode": "// 获取 AI 响应\nconst httpResponse = $input.first().json;\nlet aiText = httpResponse?.choices?.[0]?.message?.content || '';\n\n// 获取原始元数据（从 buildPrompt 节点取回）\nlet meta = {};\ntry {\n  const promptNode = $('buildPrompt').first();\n  if (promptNode && promptNode.json && promptNode.json.metadata) {\n    meta = promptNode.json.metadata;\n  }\n} catch(e) {}\n\nconst buyerName = meta.buyer_name || 'there';\nlet finalReply = '';\n\nif (!aiText) {\n  // AI 调用失败 → 使用备用回复\n  finalReply = `Hi ${buyerName},\\n\\nThank you for your message! We've received your inquiry and will reply shortly. Our team is here to help with any questions about products, shipping, or orders.\\n\\nBest regards,\\nYour Shop Team`;\n} else {\n  // 清洗 AI 回复\n  let cleaned = aiText.trim();\n  // 移除 AI 可能添加的前缀\n  cleaned = cleaned.replace(/^(Assistant|AI|Bot|Agent|客服|助手|助理)\\s*[:：]\\s*/gmi, '');\n  // 如果 AI 没有加问候语，帮它加上\n  if (!/^(hi|hello|dear|hey|hola|您好|你好|亲爱的|嗨|sawasdee|selamat|hallo|chao|hai)/gmi.test(cleaned)) {\n    cleaned = `Hi ${buyerName},\\n\\n${cleaned}`;\n  }\n  // 截断过长的回复\n  if (cleaned.length > 3000) {\n    cleaned = cleaned.substring(0, 2997) + '...';\n  }\n  finalReply = cleaned;\n}\n\nreturn {\n  json: {\n    reply: finalReply,\n    source: aiText ? 'ai' : 'fallback',\n    lang: meta.lang || 'en',\n    conversation_id: meta.conversation_id || '',\n    timestamp: new Date().toISOString()\n  }\n};"
+      }
+    },
+    {
+      "id": "respond",
+      "name": "5. 返回回复",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [1050, 300],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $json.reply, source: $json.source, lang: $json.lang, conversation_id: $json.conversation_id, timestamp: $json.timestamp }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "webhook": {
+      "main": [[{ "node": "buildPrompt", "type": "main", "index": 0 }]]
+    },
+    "buildPrompt": {
+      "main": [[{ "node": "callAI", "type": "main", "index": 0 }]]
+    },
+    "callAI": {
+      "main": [[{ "node": "formatReply", "type": "main", "index": 0 }]]
+    },
+    "formatReply": {
+      "main": [[{ "node": "respond", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {},
+  "staticData": null,
+  "tags": ["tiktok", "auto-reply", "simple"],
+  "versionId": "1",
+  "active": false,
+  "createdAt": "2026-04-29T00:00:00.000Z",
+  "updatedAt": "2026-04-29T00:00:00.000Z"
+}

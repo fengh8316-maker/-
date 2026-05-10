@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>墨西哥站多店铺运营工具</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-left">
+            <h1>MX 运营工具</h1>
+            <span class="badge">V2</span>
+            <span class="badge" style="background:#2563eb;">墨西哥站</span>
+        </div>
+        <nav class="tab-nav">
+            <button class="tab-btn active" data-tab="dashboard">📊 仪表盘</button>
+            <button class="tab-btn" data-tab="keywords">🔑 关键词</button>
+            <button class="tab-btn" data-tab="stores">🏪 店铺</button>
+            <button class="tab-btn" data-tab="cross">🔄 交叉采集</button>
+            <button class="tab-btn" data-tab="optimizer">🚀 生成Listing</button>
+            <button class="tab-btn" data-tab="competitors">🔍 竞品</button>
+            <button class="tab-btn" data-tab="samples">🎁 样品</button>
+            <button class="tab-btn" data-tab="zinia">🟣 紫鸟</button>
+            <button class="tab-btn" data-tab="settings">⚙️</button>
+        </nav>
+        <div class="header-right">
+            <button id="btnBackup" class="btn btn-sm" title="导出数据备份">💾 备份</button>
+            <button id="btnRestore" class="btn btn-sm" title="导入数据">📂 恢复</button>
+            <input type="file" id="fileRestore" accept=".json" style="display:none">
+        </div>
+    </header>
+
+    <main class="app-main">
+        <!-- ===================== DASHBOARD ===================== -->
+        <section id="tab-dashboard" class="tab-content active">
+            <div class="section-header">
+                <h2>📊 总览</h2>
+                <span id="dashboardDate" class="text-muted"></span>
+            </div>
+            <div id="dashboardGrid" class="dashboard-grid">
+                <div class="empty-state" style="text-align:center;padding:60px;">
+                    <p style="color:var(--text-muted);">加载中...</p>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;">
+                <div class="card">
+                    <div class="card-header"><h3>📊 关键词覆盖差距</h3></div>
+                    <div class="card-body">
+                        <div id="dashGaps" class="empty-hint">暂无数据</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3>⏱ 最近操作</h3></div>
+                    <div class="card-body">
+                        <ul id="recentList" class="recent-list"><li class="empty-hint">暂无操作记录</li></ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================== KEYWORDS ===================== -->
+        <section id="tab-keywords" class="tab-content">
+            <div class="kw-subtab-nav">
+                <button class="kw-subtab active" data-subtab="library">📚 词库管理</button>
+                <button class="kw-subtab" data-subtab="suggestions">💡 关键词建议</button>
+            </div>
+
+            <!-- Library Subtab -->
+            <div id="kwSub_library" class="kw-subtab-content active">
+                <div class="toolbar">
+                    <h2>关键词库</h2>
+                    <div class="toolbar-actions">
+                        <select id="kwFilterStore" class="form-select">
+                            <option value="all">全部店铺</option>
+                            <option value="unassigned">未分配</option>
+                        </select>
+                        <select id="kwFilterStatus" class="form-select">
+                            <option value="all">全部状态</option>
+                            <option value="pending">待分配</option>
+                            <option value="title">标题</option>
+                            <option value="bullets">Bullet</option>
+                            <option value="backend">后台词</option>
+                        </select>
+                        <button class="btn btn-primary" id="btnAddKeyword">➕ 添加关键词</button>
+                        <button class="btn btn-sm" id="btnBatchImport">📋 批量导入</button>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table class="data-table" id="keywordTable">
+                        <thead>
+                            <tr>
+                                <th style="width:30px"><input type="checkbox" id="selectAllKw"></th>
+                                <th>关键词</th>
+                                <th>搜索量</th>
+                                <th>竞争度</th>
+                                <th>所属店铺</th>
+                                <th>投放位置</th>
+                                <th>类目</th>
+                                <th style="width:80px">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="keywordTableBody">
+                            <tr><td colspan="8" class="empty-state">暂无关键词</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="batch-actions" id="batchActions" style="display:none">
+                    <span>已选 <strong id="selectedCount">0</strong> 个</span>
+                    <select id="batchStore" class="form-select"></select>
+                    <select id="batchPosition" class="form-select">
+                        <option value="title">放入标题</option>
+                        <option value="bullets">放入Bullet</option>
+                        <option value="backend">放入后台词</option>
+                    </select>
+                    <button class="btn btn-sm btn-primary" id="btnBatchApply">应用</button>
+                    <button class="btn btn-sm btn-danger" id="btnBatchDelete">🗑 删除</button>
+                </div>
+            </div>
+
+            <!-- Suggestions Subtab -->
+            <div id="kwSub_suggestions" class="kw-subtab-content">
+                <div class="toolbar">
+                    <h2>💡 关键词建议</h2>
+                    <div class="toolbar-actions">
+                        <input type="text" id="suggestionSearch" class="form-input" placeholder="搜索关键词..." style="width:200px;">
+                    </div>
+                </div>
+                <div id="suggestionsContainer"></div>
+            </div>
+        </section>
+
+        <!-- ===================== STORES ===================== -->
+        <section id="tab-stores" class="tab-content">
+            <div class="toolbar">
+                <h2>🏪 店铺管理</h2>
+                <div class="toolbar-actions">
+                    <button class="btn btn-primary" onclick="openAddStore()">➕ 添加店铺</button>
+                </div>
+            </div>
+            <div id="storesContainer"></div>
+        </section>
+
+        <!-- ===================== CROSS ===================== -->
+        <section id="tab-cross" class="tab-content">
+            <div id="crossContainer"></div>
+        </section>
+
+        <!-- ===================== OPTIMIZER ===================== -->
+        <section id="tab-optimizer" class="tab-content">
+            <div class="optimizer-layout">
+                <div class="optimizer-sidebar card">
+                    <div class="card-header"><h3>⚙️ 配置</h3></div>
+                    <div class="card-body">
+                        <div class="form-group">
+                            <label>选择店铺</label>
+                            <select id="optStore" class="form-select"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>选择 Listing</label>
+                            <select id="optListing" class="form-select">
+                                <option value="">-- 新建 --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>产品名称 <span class="required">*</span></label>
+                            <input type="text" id="optProductName" class="form-input" placeholder="例如: Cargador USB-C 65W">
+                        </div>
+                        <div class="form-group">
+                            <label>品牌名</label>
+                            <input type="text" id="optBrand" class="form-input" placeholder="品牌名(可选)">
+                        </div>
+                        <div class="form-group">
+                            <label>核心卖点(每行一个)</label>
+                            <textarea id="optFeatures" class="form-textarea" rows="4" placeholder="Alta velocidad&#10;Carga segura&#10;Compatible universal"></textarea>
+                        </div>
+                        <button class="btn btn-primary btn-block" id="btnGenerate">🚀 生成优化方案</button>
+                    </div>
+                </div>
+                <div class="optimizer-main">
+                    <h2>📝 生成结果</h2>
+                    <div id="optimizerResult">
+                        <div class="empty-hint" style="padding:40px;text-align:center;">
+                            <p style="font-size:14px;color:var(--text-muted);">配置左侧参数后点击"生成优化方案"</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================== COMPETITORS ===================== -->
+        <section id="tab-competitors" class="tab-content">
+            <div class="toolbar">
+                <h2>🔍 竞品分析</h2>
+                <button class="btn btn-primary" id="btnAddCompetitor">➕ 添加竞品</button>
+            </div>
+            <div class="table-container">
+                <table class="data-table" id="competitorTable">
+                    <thead>
+                        <tr>
+                            <th>ASIN</th>
+                            <th>名称/备注</th>
+                            <th>关键词数</th>
+                            <th>共同词</th>
+                            <th>独有词</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="competitorTableBody">
+                        <tr><td colspan="6" class="empty-state">暂无竞品数据</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card" style="margin-top:16px;">
+                <div class="card-header"><h3>📊 竞品关键词对比</h3></div>
+                <div class="card-body" id="competitorDetail">
+                    <div class="empty-hint">选择一个竞品查看详情</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================== ZINIA WORKBENCH ===================== -->
+        <section id="tab-zinia" class="tab-content">
+            <div class="section-header">
+                <h2>🟣 紫鸟工作台</h2>
+                <span class="text-muted" id="ziniaDetectStatus">检测浏览器环境...</span>
+            </div>
+            <div class="zinia-intro card" style="margin-bottom:16px;">
+                <div class="card-body" style="display:flex;align-items:center;gap:12px;padding:12px 16px;">
+                    <span style="font-size:24px;">💡</span>
+                    <span style="font-size:13px;color:var(--text-muted);">
+                        快捷管理你的店铺账号信息。点击"打开登录页"在新标签页中跳转到亚马逊卖家中心，
+                        使用"复制账号信息"快速填写紫鸟登录页。
+                    </span>
+                </div>
+            </div>
+            <div id="ziniaStoreList" class="zinia-grid"></div>
+
+            <div style="margin-top:20px;">
+                <div class="card">
+                    <div class="card-header"><h3>🔗 快捷链接</h3></div>
+                    <div class="card-body">
+                        <div class="quick-links">
+                            <a href="https://sellercentral.amazon.com.mx" target="_blank" class="quick-link-btn">
+                                <span>🇲🇽</span> Amazon MX 卖家中心
+                            </a>
+                            <a href="https://sellercentral.amazon.com" target="_blank" class="quick-link-btn">
+                                <span>🇺🇸</span> Amazon US 卖家中心
+                            </a>
+                            <a href="https://advertising.amazon.com.mx" target="_blank" class="quick-link-btn">
+                                <span>📊</span> Amazon Ads MX
+                            </a>
+                            <a href="https://brandregistry.amazon.com.mx" target="_blank" class="quick-link-btn">
+                                <span>®️</span> Brand Registry MX
+                            </a>
+                            <a href="https://seller.tiktokglobalshop.com" target="_blank" class="quick-link-btn">
+                                <span>🎵</span> TikTok Shop 卖家中心
+                            </a>
+                            <a href="https://shop.tiktok.com" target="_blank" class="quick-link-btn">
+                                <span>🛍️</span> TikTok Shop 前台
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================== SAMPLES ===================== -->
+        <section id="tab-samples" class="tab-content">
+            <div class="toolbar">
+                <h2>🎁 样品管理</h2>
+                <div class="toolbar-actions">
+                    <select id="sampleFilterStore" class="form-select" style="width:140px;" aria-label="按店铺筛选">
+                        <option value="all">全部店铺</option>
+                    </select>
+                    <select id="sampleFilterPlatform" class="form-select" style="width:120px;" aria-label="按平台筛选">
+                        <option value="all">全部平台</option>
+                        <option value="TikTok">TikTok</option>
+                        <option value="Instagram">Instagram</option>
+                        <option value="YouTube">YouTube</option>
+                        <option value="WhatsApp">WhatsApp</option>
+                    </select>
+                    <select id="sampleFilterStatus" class="form-select" style="width:120px;" aria-label="按状态筛选">
+                        <option value="all">全部状态</option>
+                        <option value="pending">待审核</option>
+                        <option value="approved">已批准</option>
+                        <option value="shipped">已寄出</option>
+                        <option value="received">已收到</option>
+                        <option value="shot">已拍摄</option>
+                        <option value="published">已发布</option>
+                        <option value="rejected">已拒绝</option>
+                    </select>
+                    <button class="btn btn-sm" onclick="exportSamplesToCSV()">📥 导出CSV</button>
+                    <button class="btn btn-primary" onclick="openAddSample()">➕ 申请样品</button>
+                </div>
+            </div>
+            <div class="table-container">
+                <table class="data-table" id="sampleTable">
+                    <thead>
+                        <tr>
+                            <th>日期</th>
+                            <th>达人名称</th>
+                            <th>平台</th>
+                            <th>产品 / 链接</th>
+                            <th>所属店铺</th>
+                            <th>状态</th>
+                            <th>快递单号</th>
+                            <th style="width:70px">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sampleTableBody">
+                        <tr><td colspan="8" class="empty-state">暂无样品记录</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="sample-stats" id="sampleStats">
+                <span>总数: <strong>0</strong></span>
+            </div>
+        </section>
+
+        <!-- ===================== SETTINGS ===================== -->
+        <section id="tab-settings" class="tab-content">
+            <div class="card" style="max-width:600px;">
+                <div class="card-header"><h3>⚙️ 设置</h3></div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label>标题最大字符数</label>
+                        <input type="number" id="setMaxTitle" class="form-input" value="200" min="100" max="250">
+                    </div>
+                    <div class="form-group">
+                        <label>界面语言</label>
+                        <select id="setLanguage" class="form-select">
+                            <option value="zh">中文</option>
+                            <option value="es">Español</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" id="btnSaveSettings">💾 保存设置</button>
+                    <hr>
+                    <h3 style="margin-bottom:12px;">数据管理</h3>
+                    <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+                        所有数据存储在浏览器本地 (localStorage)。建议定期备份。
+                    </p>
+                    <button class="btn btn-danger" id="btnClearData">🗑 清除所有数据</button>
+                </div>
+            </div>
+
+            <!-- Scheduled Tasks -->
+            <div class="card" style="margin-top:16px;">
+                <div class="card-header">
+                    <h3>⏰ 定时任务</h3>
+                    <button class="btn btn-sm btn-primary" onclick="openAddScheduledTask()">➕ 添加任务</button>
+                </div>
+                <div id="scheduledTasksContainer" class="card-body"></div>
+            </div>
+            <div class="card" style="margin-top:16px;">
+                <div class="card-header"><h3>🤖 一键工作流</h3></div>
+                <div class="card-body">
+                    <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+                        点击按钮立即执行批量操作，无需等待定时任务
+                    </p>
+                    <div class="workflow-buttons">
+                        <button class="btn btn-primary" onclick="runDailyWorkflow()">📋 执行每日工作流</button>
+                        <button class="btn btn-sm" onclick="runAutoAssign()">🏷 自动分配关键词</button>
+                        <button class="btn btn-sm" onclick="runCrossCollect()">🔄 交叉采集</button>
+                    </div>
+                </div>
+            </div>
+            <div class="scheduler-status" id="schedulerStatus">
+                <span>🤖 机器人状态：</span>
+                <span id="schedulerStatusText">检测中...</span>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================== KEYWORD MODAL ===================== -->
+    <div class="modal-overlay" id="keywordModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modalTitle">添加关键词</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editKeywordId">
+                <div class="form-group">
+                    <label>关键词 <span class="required">*</span></label>
+                    <input type="text" id="editKeywordWord" class="form-input" placeholder="例如: cargador usb tipo c">
+                </div>
+                <div class="form-group">
+                    <label>月搜索量</label>
+                    <input type="number" id="editKeywordVolume" class="form-input" placeholder="0" min="0">
+                </div>
+                <div class="form-group">
+                    <label>竞争度</label>
+                    <select id="editKeywordCompetition" class="form-select">
+                        <option value="low">低</option>
+                        <option value="medium" selected>中</option>
+                        <option value="high">高</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>分配店铺</label>
+                    <select id="editKeywordStore" class="form-select">
+                        <option value="">未分配</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>投放位置</label>
+                    <select id="editKeywordPosition" class="form-select">
+                        <option value="pending">待分配</option>
+                        <option value="title">标题</option>
+                        <option value="bullets">Bullet Points</option>
+                        <option value="backend">后台搜索词</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>关键词类目</label>
+                    <select id="editKeywordCategory" class="form-select">
+                        <option value="core">核心大词</option>
+                        <option value="longtail">长尾词</option>
+                        <option value="scenario">场景词</option>
+                        <option value="attribute">属性词</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>备注</label>
+                    <textarea id="editKeywordNotes" class="form-textarea" rows="2" placeholder="任何备注..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="btnModalCancel">取消</button>
+                <button class="btn btn-primary" id="btnModalSave">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== COMPETITOR MODAL ===================== -->
+    <div class="modal-overlay" id="competitorModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="compModalTitle">添加竞品</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editCompId">
+                <div class="form-group">
+                    <label>ASIN <span class="required">*</span></label>
+                    <input type="text" id="editCompAsin" class="form-input" placeholder="例如: B0XXXXXX">
+                </div>
+                <div class="form-group">
+                    <label>备注名称</label>
+                    <input type="text" id="editCompName" class="form-input" placeholder="例如: 竞品A - cargador 65W">
+                </div>
+                <div class="form-group">
+                    <label>采集的关键词 (用逗号或换行分隔)</label>
+                    <textarea id="editCompKeywords" class="form-textarea" rows="5" placeholder="cargador usb tipo c&#10;cargador rapido 65w"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="btnCompCancel">取消</button>
+                <button class="btn btn-primary" id="btnCompSave">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== LISTING MODAL ===================== -->
+    <div class="modal-overlay" id="listingModal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 id="listingModalTitle">编辑 Listing</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editListingId">
+                <input type="hidden" id="editListingStore">
+                <div class="form-group">
+                    <label>ASIN</label>
+                    <input type="text" id="editListingAsin" class="form-input" placeholder="ASIN (可选)">
+                </div>
+                <div class="form-group">
+                    <label>标题 (Title)</label>
+                    <textarea id="editListingTitle" class="form-textarea" rows="3" placeholder="产品标题"></textarea>
+                    <div class="char-counter"><span id="titleCharCount">0</span> 字符</div>
+                </div>
+                <div class="form-group">
+                    <label>Bullet Points (每行一个)</label>
+                    <textarea id="editListingBullets" class="form-textarea" rows="5" placeholder="• Característica 1&#10;• Característica 2"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>后端搜索词 (Search Terms)</label>
+                    <textarea id="editListingSearchTerms" class="form-textarea" rows="3" placeholder="关键词1 关键词2 关键词3"></textarea>
+                    <div class="char-counter"><span id="stCharCount">0</span> / 250 字节</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="btnListingCancel">取消</button>
+                <button class="btn btn-primary" id="btnListingSave">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== TASK MODAL ===================== -->
+    <div class="modal-overlay" id="taskModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="taskModalTitle">⏰ 新增定时任务</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editTaskId">
+                <div class="form-group">
+                    <label>任务名称 <span class="required">*</span></label>
+                    <input type="text" id="editTaskName" class="form-input" placeholder="例如: 早上导出样品">
+                </div>
+                <div class="form-group">
+                    <label>执行操作</label>
+                    <select id="editTaskAction" class="form-select" aria-label="执行操作"></select>
+                </div>
+                <div class="form-group">
+                    <label>时间类型</label>
+                    <select id="editTaskScheduleType" class="form-select" aria-label="时间类型" onchange="onTaskScheduleTypeChange()">
+                        <option value="daily">每天定时</option>
+                        <option value="weekly">每周定时</option>
+                        <option value="interval">间隔执行</option>
+                    </select>
+                </div>
+                <div id="taskDailyFields">
+                    <div style="display:flex;gap:12px;">
+                        <div class="form-group" style="flex:1;">
+                            <label>小时 (0-23)</label>
+                            <input type="number" id="editTaskHour" class="form-input" min="0" max="23" value="9">
+                        </div>
+                        <div class="form-group" style="flex:1;">
+                            <label>分钟 (0-59)</label>
+                            <input type="number" id="editTaskMinute" class="form-input" min="0" max="59" value="0">
+                        </div>
+                    </div>
+                </div>
+                <div id="taskWeeklyFields" style="display:none;">
+                    <div class="form-group">
+                        <label>星期</label>
+                        <select id="editTaskDayOfWeek" class="form-select">
+                            <option value="1">周一</option>
+                            <option value="2">周二</option>
+                            <option value="3">周三</option>
+                            <option value="4">周四</option>
+                            <option value="5">周五</option>
+                            <option value="6">周六</option>
+                            <option value="0">周日</option>
+                        </select>
+                    </div>
+                    <div style="display:flex;gap:12px;">
+                        <div class="form-group" style="flex:1;">
+                            <label>小时 (0-23)</label>
+                            <input type="number" id="editTaskHourWeekly" class="form-input" min="0" max="23" value="9">
+                        </div>
+                        <div class="form-group" style="flex:1;">
+                            <label>分钟 (0-59)</label>
+                            <input type="number" id="editTaskMinuteWeekly" class="form-input" min="0" max="59" value="0">
+                        </div>
+                    </div>
+                </div>
+                <div id="taskIntervalFields" style="display:none;">
+                    <div class="form-group">
+                        <label>间隔分钟数</label>
+                        <input type="number" id="editTaskInterval" class="form-input" min="1" max="1440" value="60">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="btnTaskCancel">取消</button>
+                <button class="btn btn-primary" id="btnTaskSave">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== SAMPLE MODAL ===================== -->
+    <div class="modal-overlay" id="sampleModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="sampleModalTitle">🎁 样品申请</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editSampleId">
+                <div class="sample-modal-grid">
+                    <div class="form-group">
+                        <label>申请日期</label>
+                        <input type="date" id="editSampleDate" class="form-input" aria-label="申请日期">
+                    </div>
+                    <div class="form-group">
+                        <label>达人名称 <span class="required">*</span></label>
+                        <input type="text" id="editSampleInfluencer" class="form-input" placeholder="达人名称/账号" aria-label="达人名称">
+                    </div>
+                    <div class="form-group">
+                        <label>平台</label>
+                        <select id="editSamplePlatform" class="form-select" aria-label="选择平台">
+                            <option value="TikTok">TikTok</option>
+                            <option value="Instagram">Instagram</option>
+                            <option value="YouTube">YouTube</option>
+                            <option value="WhatsApp">WhatsApp</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>所属店铺</label>
+                        <select id="editSampleStore" class="form-select" aria-label="选择店铺">
+                            <option value="">-- 选择店铺 --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>产品名称 <span class="required">*</span></label>
+                        <input type="text" id="editSampleProduct" class="form-input" placeholder="样品产品名称">
+                    </div>
+                    <div class="form-group">
+                        <label>样品价值</label>
+                        <input type="number" id="editSampleValue" class="form-input" placeholder="0" min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>产品链接</label>
+                        <input type="url" id="editSampleLink" class="form-input" placeholder="https://...">
+                    </div>
+                    <div class="form-group">
+                        <label>快递单号</label>
+                        <input type="text" id="editSampleTracking" class="form-input" placeholder="SF1234567890">
+                    </div>
+                    <div class="form-group">
+                        <label>预计发布日期</label>
+                        <input type="date" id="editSampleExpectedDate" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label>状态</label>
+                        <select id="editSampleStatus" class="form-select" aria-label="选择状态">
+                            <option value="pending">待审核</option>
+                            <option value="approved">已批准</option>
+                            <option value="shipped">已寄出</option>
+                            <option value="received">已收到</option>
+                            <option value="shot">已拍摄</option>
+                            <option value="published">已发布</option>
+                            <option value="rejected">已拒绝</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>备注</label>
+                    <textarea id="editSampleNotes" class="form-textarea" rows="3" placeholder="备注信息..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="btnSampleCancel">取消</button>
+                <button class="btn btn-primary" id="btnSampleSave">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="js/data.js"></script>
+    <script src="js/suggestions.js"></script>
+    <script src="js/keywords.js"></script>
+    <script src="js/stores.js"></script>
+    <script src="js/cross.js"></script>
+    <script src="js/optimizer.js"></script>
+    <script src="js/competitors.js"></script>
+    <script src="js/samples.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/bot.js"></script>
+</body>
+</html>

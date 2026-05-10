@@ -1,0 +1,11 @@
+{
+  "deviceOrientation": "landscape",
+  "showProgressBar": false,
+  "networkTimeout": {
+    "request": 5000,
+    "connectSocket": 5000,
+    "uploadFile": 15000,
+    "downloadFile": 15000
+  },
+  "workers": "workers"
+}

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>跳动的心</title>
+<style>
+* { margin: 0; padding: 0; }
+body {
+    overflow: hidden;
+    background: #0a0a12;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+    color: #fff;
+}
+canvas { display: block; }
+#loading {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: rgba(255,180,180,0.6);
+    font-size: 15px;
+    letter-spacing: 3px;
+    z-index: 10;
+    animation: pulse 1.5s ease-in-out infinite;
+}
+@keyframes pulse {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 1; }
+}
+#fallback {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    z-index: 20;
+    color: rgba(255,255,255,0.8);
+}
+#fallback .big { font-size: 80px; }
+#fallback .msg { margin-top: 20px; font-size: 16px; color: rgba(255,255,255,0.5); }
+.fallback-heart {
+    display: inline-block;
+    font-size: 100px;
+    animation: heartBeat 1s ease-in-out infinite;
+}
+@keyframes heartBeat {
+    0%, 100% { transform: scale(1); }
+    15% { transform: scale(1.3); }
+    30% { transform: scale(1); }
+    45% { transform: scale(1.15); }
+    60% { transform: scale(1); }
+}
+.footer {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,100,100,0.25);
+    font-size: 13px;
+    letter-spacing: 2px;
+    z-index: 5;
+    pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<div id="loading">加载中...</div>
+
+<div id="fallback">
+    <div class="fallback-heart">♥</div>
+    <div class="msg">3D 特效加载失败，但爱依然在</div>
+</div>
+
+<div class="footer">❤ 跳动的心</div>
+
+<script>
+// Detect if WebGL is supported
+let webglSupported = true;
+try {
+    const testCanvas = document.createElement('canvas');
+    const gl = testCanvas.getContext('webgl') || testCanvas.getContext('experimental-webgl');
+    if (!gl) webglSupported = false;
+} catch(e) { webglSupported = false; }
+
+if (!webglSupported) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('fallback').style.display = 'block';
+} else {
+    // Load Three.js dynamically (try jsdelivr first, fallback to other CDNs)
+    function loadScript(url) {
+        return new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = url;
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+        });
+    }
+
+    async function init() {
+        try {
+            // Try jsdelivr (has China CDN nodes)
+            await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js');
+            await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js');
+        } catch(e) {
+            try {
+                // Fallback to cdnjs
+                await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
+                await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js');
+            } catch(e2) {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('fallback').style.display = 'block';
+                return;
+            }
+        }
+
+        document.getElementById('loading').style.display = 'none';
+        startHeart();
+    }
+
+    function startHeart() {
+        // Scene
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(3.5, 1.5, 5.5);
+
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: true
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.prepend(renderer.domElement);
+
+        // Controls
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 2.5;
+        controls.minDistance = 2.5;
+        controls.maxDistance = 15;
+        controls.target.set(0, 0, 0);
+
+        // Lights
+        const ambient = new THREE.AmbientLight(0x334466, 0.4);
+        scene.add(ambient);
+
+        const keyLight = new THREE.DirectionalLight(0xff8888, 1.2);
+        keyLight.position.set(5, 8, 6);
+        keyLight.castShadow = true;
+        scene.add(keyLight);
+
+        const fillLight = new THREE.DirectionalLight(0x4466ff, 0.4);
+        fillLight.position.set(-4, -1, -3);
+        scene.add(fillLight);
+
+        const rimLight = new THREE.DirectionalLight(0xff4488, 0.6);
+        rimLight.position.set(-2, -4, 5);
+        scene.add(rimLight);
+
+        const glowLight = new THREE.PointLight(0xff0044, 1.5, 8);
+        glowLight.position.set(0, 0.5, 2);
+        scene.add(glowLight);
+
+        // Background gradient (subtle vignette)
+        const bgCanvas = document.createElement('canvas');
+        bgCanvas.width = 2;
+        bgCanvas.height = 512;
+        const bgCtx = bgCanvas.getContext('2d');
+        const grad = bgCtx.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0, '#1a0a1a');
+        grad.addColorStop(0.3, '#0a0a15');
+        grad.addColorStop(0.7, '#0a0a15');
+        grad.addColorStop(1, '#12080e');
+        bgCtx.fillStyle = grad;
+        bgCtx.fillRect(0, 0, 2, 512);
+        const bgTexture = new THREE.CanvasTexture(bgCanvas);
+        scene.background = bgTexture;
+
+        // === Heart Geometry ===
+        function createHeartGeometry() {
+            const uSeg = 80;
+            const vSeg = 80;
+            const positions = [];
+            const uvs = [];
+            const indices = [];
+
+            for (let i = 0; i <= uSeg; i++) {
+                const u = (i / uSeg) * 2 * Math.PI;
+                for (let j = 0; j <= vSeg; j++) {
+                    const v = (j / vSeg) * Math.PI;
+                    const sv = Math.sin(v);
+                    const cv = Math.cos(v);
+
+                    let x = sv * (15 * Math.sin(u) - 4 * Math.sin(3 * u));
+                    let y = 8 * cv;
+                    let z = sv * (15 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u));
+
+                    // Normalize to roughly unit size
+                    x = x / 16;
+                    y = y / 8;
+                    z = z / 16;
+
+                    positions.push(x, y, z);
+                    uvs.push(i / uSeg, j / vSeg);
+                }
+            }
+
+            for (let i = 0; i < uSeg; i++) {
+                for (let j = 0; j < vSeg; j++) {
+                    const a = i * (vSeg + 1) + j;
+                    const b = i * (vSeg + 1) + j + 1;
+                    const c = (i + 1) * (vSeg + 1) + j;
+                    const d = (i + 1) * (vSeg + 1) + j + 1;
+                    indices.push(a, c, b);
+                    indices.push(b, c, d);
+                }
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setIndex(indices);
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+            geometry.computeVertexNormals();
+            return geometry;
+        }
+
+        const heartGroup = new THREE.Group();
+
+        // Main heart
+        const geo = createHeartGeometry();
+        const mat = new THREE.MeshPhysicalMaterial({
+            color: 0xdc143c,
+            emissive: 0xcc0022,
+            emissiveIntensity: 0.15,
+            metalness: 0.15,
+            roughness: 0.25,
+            clearcoat: 0.4,
+            clearcoatRoughness: 0.2,
+            envMapIntensity: 0.8,
+            premultipliedAlpha: true,
+        });
+        const heart = new THREE.Mesh(geo, mat);
+        heart.scale.set(1.6, 1.6, 1.6);
+        heart.castShadow = true;
+        heart.receiveShadow = true;
+        heartGroup.add(heart);
+
+        // Inner glow shell
+        const glowMat = new THREE.MeshBasicMaterial({
+            color: 0xff2255,
+            transparent: true,
+            opacity: 0.12,
+            side: THREE.BackSide,
+            depthWrite: false,
+        });
+        const glowShell = new THREE.Mesh(geo.clone(), glowMat);
+        glowShell.scale.set(1.65, 1.65, 1.65);
+        heartGroup.add(glowShell);
+
+        // Extra glow - outer shell
+        const outerGlowMat = new THREE.MeshBasicMaterial({
+            color: 0xff0044,
+            transparent: true,
+            opacity: 0.04,
+            side: THREE.BackSide,
+            depthWrite: false,
+        });
+        const outerGlow = new THREE.Mesh(geo.clone(), outerGlowMat);
+        outerGlow.scale.set(1.8, 1.8, 1.8);
+        heartGroup.add(outerGlow);
+
+        scene.add(heartGroup);
+
+        // Ground glow
+        const groundGlow = new THREE.Mesh(
+            new THREE.RingGeometry(1.6, 2.8, 64),
+            new THREE.MeshBasicMaterial({
+                color: 0xff1144,
+                transparent: true,
+                opacity: 0.08,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+            })
+        );
+        groundGlow.rotation.x = -Math.PI / 2;
+        groundGlow.position.y = -1.3;
+        scene.add(groundGlow);
+
+        // === Particles ===
+        const pCount = 2000;
+        const pGeo = new THREE.BufferGeometry();
+        const pPos = new Float32Array(pCount * 3);
+        const pSizes = new Float32Array(pCount);
+        const pSpeeds = new Float32Array(pCount);
+
+        for (let i = 0; i < pCount; i++) {
+            const radius = 1.8 + Math.random() * 3.5;
+            const theta = Math.random() * 2 * Math.PI;
+            const phi = Math.acos(2 * Math.random() - 1);
+            pPos[i*3] = radius * Math.sin(phi) * Math.cos(theta);
+            pPos[i*3+1] = (Math.random() - 0.5) * 4;
+            pPos[i*3+2] = radius * Math.cos(phi);
+            pSizes[i] = 0.02 + Math.random() * 0.05;
+            pSpeeds[i] = 0.2 + Math.random() * 0.8;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        pGeo.setAttribute('size', new THREE.BufferAttribute(pSizes, 1));
+
+        // Particle texture
+        const pTexCanvas = document.createElement('canvas');
+        pTexCanvas.width = pTexCanvas.height = 32;
+        const pCtx = pTexCanvas.getContext('2d');
+        const grad2 = pCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
+        grad2.addColorStop(0, 'rgba(255,255,255,1)');
+        grad2.addColorStop(0.2, 'rgba(255,200,220,0.8)');
+        grad2.addColorStop(1, 'rgba(255,200,220,0)');
+        pCtx.fillStyle = grad2;
+        pCtx.fillRect(0, 0, 32, 32);
+        const pTex = new THREE.CanvasTexture(pTexCanvas);
+
+        const pMat = new THREE.PointsMaterial({
+            color: 0xff6699,
+            size: 0.07,
+            map: pTex,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            opacity: 0.8,
+        });
+        const particles = new THREE.Points(pGeo, pMat);
+        scene.add(particles);
+
+        // Animation state
+        let time = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.016;
+
+            // Heart beat
+            const beat1 = Math.sin(time * 2.8) * 0.04;
+            const beat2 = Math.sin(time * 5.6) * 0.015;
+            const s = 1 + beat1 + beat2;
+            heartGroup.scale.set(s, s, s);
+
+            // Emissive pulse
+            mat.emissiveIntensity = 0.12 + Math.sin(time * 2.8) * 0.1;
+
+            // Glow shell pulse
+            glowMat.opacity = 0.10 + Math.sin(time * 2.8) * 0.06;
+            outerGlowMat.opacity = 0.03 + Math.sin(time * 2.8) * 0.025;
+            const gs = 1 + Math.sin(time * 2.8) * 0.015;
+            glowShell.scale.set(1.65 * gs, 1.65 * gs, 1.65 * gs);
+            outerGlow.scale.set(1.8 * gs, 1.8 * gs, 1.8 * gs);
+
+            // Ground glow pulse
+            groundGlow.material.opacity = 0.06 + Math.sin(time * 2.8) * 0.04;
+            groundGlow.scale.setScalar(1 + Math.sin(time * 2.8) * 0.06);
+
+            // Point light pulse
+            glowLight.intensity = 1.2 + Math.sin(time * 2.8) * 0.5;
+
+            // Particles floating
+            const pos = particles.geometry.attributes.position.array;
+            for (let i = 0; i < pCount; i++) {
+                pos[i*3+1] += Math.sin(time * pSpeeds[i] + i) * 0.003;
+                if (pos[i*3+1] > 2.5) pos[i*3+1] = -2.5;
+                if (pos[i*3+1] < -2.5) pos[i*3+1] = 2.5;
+            }
+            particles.geometry.attributes.position.needsUpdate = true;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    }
+
+    init();
+}
+</script>
+</body>
+</html>

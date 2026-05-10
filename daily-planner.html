@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>每日日程本</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --color-bg: #f0f2f5;
+  --color-surface: #ffffff;
+  --color-primary: #4a6cf7;
+  --color-primary-hover: #3b5de7;
+  --color-primary-light: #eef1fe;
+  --color-text: #1e293b;
+  --color-text-secondary: #64748b;
+  --color-text-muted: #94a3b8;
+  --color-border: #e2e8f0;
+  --color-done: #10b981;
+  --color-done-bg: #ecfdf5;
+  --color-danger: #ef4444;
+  --color-danger-hover: #dc2626;
+  --color-danger-bg: #fef2f2;
+  --color-shadow: rgba(0, 0, 0, 0.06);
+  --font-family: 'Noto Sans SC', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px var(--color-shadow);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.07);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,0.1);
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-family);
+  background: var(--color-bg);
+  color: var(--color-text);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+#app {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
+  min-height: 100vh;
+}
+
+/* ===== HEADER ===== */
+#header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.nav-btn {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.nav-btn:hover {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+}
+
+.nav-btn:active { transform: translateY(0); }
+
+#date-display {
+  flex: 1;
+  text-align: center;
+  cursor: pointer;
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast);
+  min-width: 0;
+}
+
+#date-display:hover { background: var(--color-primary-light); }
+
+#date-text {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+#date-jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#date-picker {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-family: var(--font-family);
+  font-size: 13px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+
+#date-picker:focus { border-color: var(--color-primary); }
+
+.btn-secondary {
+  padding: 6px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: var(--font-family);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.btn-secondary:hover {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+/* ===== SUMMARY ===== */
+#summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.summary-divider { color: var(--color-border); }
+
+#summary-total { font-weight: 500; color: var(--color-text); }
+
+#summary-done { color: var(--color-done); }
+
+#summary-pending { color: var(--color-primary); }
+
+/* ===== SECTION ===== */
+.section-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: 12px;
+}
+
+/* ===== ADD FORM ===== */
+#add-section {
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 16px;
+}
+
+#add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#add-form input,
+#add-form textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-family);
+  font-size: 14px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  outline: none;
+  transition: border-color var(--transition-fast);
+  resize: vertical;
+}
+
+#add-form input:focus,
+#add-form textarea:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(74, 108, 247, 0.1);
+}
+
+#add-form textarea { min-height: 60px; max-height: 200px; }
+
+.btn-primary {
+  padding: 10px 20px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: #fff;
+  font-family: var(--font-family);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  align-self: flex-start;
+}
+
+.btn-primary:hover {
+  background: var(--color-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.btn-primary:active { transform: translateY(0); }
+
+/* ===== TASK LIST ===== */
+#list-section {
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 16px;
+}
+
+#task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 60px;
+}
+
+/* ===== EMPTY STATE ===== */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.empty-state-icon {
+  font-size: 48px;
+  margin-bottom: 12px;
+  opacity: 0.5;
+}
+
+.empty-state-text { font-size: 15px; }
+
+/* ===== TASK ITEM ===== */
+.task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--color-bg);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--color-primary);
+  transition: all var(--transition-normal);
+  animation: slideIn 0.25s ease;
+}
+
+.task-item:hover {
+  box-shadow: var(--shadow-sm);
+  transform: translateX(2px);
+}
+
+.task-item.done {
+  border-left-color: var(--color-done);
+  background: var(--color-done-bg);
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.task-check {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+  background: var(--color-surface);
+  position: relative;
+}
+
+.task-check:hover { border-color: var(--color-primary); }
+
+.task-item.done .task-check {
+  background: var(--color-done);
+  border-color: var(--color-done);
+}
+
+.task-check::after {
+  content: '';
+  width: 6px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+  position: absolute;
+  top: 3px;
+}
+
+.task-item.done .task-check::after { opacity: 1; }
+
+.task-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text);
+  margin-bottom: 2px;
+  word-break: break-word;
+  transition: all var(--transition-normal);
+}
+
+.task-item.done .task-title {
+  text-decoration: line-through;
+  color: var(--color-text-muted);
+}
+
+.task-content {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.task-item.done .task-content { color: var(--color-text-muted); }
+
+.task-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.task-item:hover .task-actions { opacity: 1; }
+
+.task-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.task-btn-edit:hover {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.task-btn-delete:hover {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+/* ===== FOOTER ===== */
+#footer {
+  text-align: center;
+  padding: 16px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* ===== EDIT MODAL ===== */
+#edit-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.2s ease;
+  padding: 20px;
+}
+
+#edit-overlay.hidden { display: none; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+#edit-modal {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: 28px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: var(--shadow-lg);
+  animation: modalIn 0.25s ease;
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.95) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+#edit-modal h3 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 20px;
+  color: var(--color-text);
+}
+
+#edit-modal input,
+#edit-modal textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-family);
+  font-size: 14px;
+  color: var(--color-text);
+  outline: none;
+  margin-bottom: 12px;
+  transition: border-color var(--transition-fast);
+  resize: vertical;
+}
+
+#edit-modal input:focus,
+#edit-modal textarea:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(74, 108, 247, 0.1);
+}
+
+#edit-modal textarea { min-height: 100px; max-height: 300px; }
+
+.edit-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+/* ===== TOAST ===== */
+.toast {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--color-text);
+  color: #fff;
+  padding: 10px 24px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  z-index: 2000;
+  opacity: 0;
+  transition: all 0.3s ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 600px) {
+  #app { padding: 12px 12px 30px; }
+  #header { padding: 12px 14px; gap: 8px; }
+  #date-text { font-size: 16px; }
+  #date-jump { width: 100%; justify-content: center; margin-top: 4px; }
+  #summary { font-size: 13px; padding: 8px 14px; flex-wrap: wrap; gap: 6px; }
+  #add-section, #list-section { padding: 16px; }
+  .task-actions { opacity: 1; }
+  .task-btn { width: 36px; height: 36px; }
+  #edit-modal { padding: 20px; margin: 10px; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- HEADER -->
+  <header id="header">
+    <button class="nav-btn" id="btn-prev" title="前一天">&#8249;</button>
+    <div id="date-display">
+      <span id="date-text">加载中...</span>
+    </div>
+    <button class="nav-btn" id="btn-next" title="后一天">&#8250;</button>
+    <div id="date-jump">
+      <input type="date" id="date-picker">
+      <button class="btn-secondary" id="btn-today">今天</button>
+    </div>
+  </header>
+
+  <!-- SUMMARY -->
+  <section id="summary">
+    <span id="summary-total">今日事项: 0</span>
+    <span class="summary-divider">|</span>
+    <span id="summary-done">已完成: 0</span>
+    <span class="summary-divider">|</span>
+    <span id="summary-pending">待完成: 0</span>
+  </section>
+
+  <!-- ADD FORM -->
+  <section id="add-section">
+    <h2 class="section-title">添加事项</h2>
+    <div id="add-form">
+      <input type="text" id="input-title" placeholder="事项标题" maxlength="100">
+      <textarea id="input-content" placeholder="详细内容（可选）" rows="2" maxlength="2000"></textarea>
+      <button class="btn-primary" id="btn-add">+ 添加</button>
+    </div>
+  </section>
+
+  <!-- TASK LIST -->
+  <section id="list-section">
+    <h2 class="section-title">事项列表</h2>
+    <div id="task-list"></div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer id="footer">数据自动保存在浏览器中</footer>
+
+</div>
+
+<!-- EDIT MODAL -->
+<div id="edit-overlay" class="hidden">
+  <div id="edit-modal">
+    <h3>编辑事项</h3>
+    <input type="text" id="edit-title" maxlength="100" placeholder="事项标题">
+    <textarea id="edit-content" rows="4" maxlength="2000" placeholder="详细内容（可选）"></textarea>
+    <div class="edit-actions">
+      <button class="btn-secondary" id="btn-edit-cancel">取消</button>
+      <button class="btn-primary" id="btn-edit-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+const STORAGE_KEY = 'daily-planner-data';
+const WEEKDAY = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+const state = {
+  currentDate: null,
+  data: {},
+  editingId: null,
+};
+
+// ===== UTILITIES =====
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function formatDateKey(date) {
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+}
+
+function parseDateKey(str) {
+  const parts = str.split('-');
+  return new Date(+parts[0], +parts[1] - 1, +parts[2]);
+}
+
+function generateId() {
+  return Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+}
+
+function getTodayKey() { return formatDateKey(new Date()); }
+
+function formatDisplayDate(dateKey) {
+  const d = parseDateKey(dateKey);
+  const w = WEEKDAY[d.getDay()];
+  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + w;
+}
+
+function isToday(dateKey) { return dateKey === getTodayKey(); }
+
+// ===== TOAST =====
+let toastTimer = null;
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ===== STORAGE =====
+function loadAllData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    state.data = raw ? JSON.parse(raw) : {};
+    if (typeof state.data !== 'object' || state.data === null) state.data = {};
+  } catch {
+    state.data = {};
+  }
+}
+
+function persistAllData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+  } catch {
+    showToast('数据保存失败，请检查浏览器存储空间');
+  }
+}
+
+function getItems(dateKey) { return state.data[dateKey] || []; }
+
+function setItems(dateKey, items) {
+  if (items.length === 0) {
+    delete state.data[dateKey];
+  } else {
+    state.data[dateKey] = items;
+  }
+  persistAllData();
+}
+
+// ===== CRUD =====
+function addItem(dateKey, title, content) {
+  const items = getItems(dateKey);
+  items.push({
+    id: generateId(),
+    title: title.trim(),
+    content: content.trim(),
+    done: false,
+    createdAt: new Date().toISOString(),
+  });
+  setItems(dateKey, items);
+  render();
+  showToast('事项已添加');
+}
+
+function updateItem(dateKey, id, updates) {
+  const items = getItems(dateKey);
+  const idx = items.findIndex(i => i.id === id);
+  if (idx === -1) return;
+  items[idx] = { ...items[idx], ...updates };
+  setItems(dateKey, items);
+  render();
+  showToast('事项已更新');
+}
+
+function deleteItem(dateKey, id) {
+  const items = getItems(dateKey).filter(i => i.id !== id);
+  setItems(dateKey, items);
+  render();
+  showToast('事项已删除');
+}
+
+function toggleItemDone(dateKey, id) {
+  const items = getItems(dateKey);
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  item.done = !item.done;
+  setItems(dateKey, items);
+  render();
+}
+
+// ===== DATE NAVIGATION =====
+function goToDate(dateKey) {
+  state.currentDate = dateKey;
+  document.getElementById('date-picker').value = dateKey;
+  render();
+}
+
+function goToToday() { goToDate(getTodayKey()); }
+
+function goPrevDay() {
+  const d = parseDateKey(state.currentDate);
+  d.setDate(d.getDate() - 1);
+  goToDate(formatDateKey(d));
+}
+
+function goNextDay() {
+  const d = parseDateKey(state.currentDate);
+  d.setDate(d.getDate() + 1);
+  goToDate(formatDateKey(d));
+}
+
+// ===== RENDER =====
+function render() {
+  renderDateDisplay();
+  renderSummary();
+  renderTaskList();
+}
+
+function renderDateDisplay() {
+  document.getElementById('date-text').textContent = formatDisplayDate(state.currentDate);
+}
+
+function renderSummary() {
+  const items = getItems(state.currentDate);
+  const total = items.length;
+  const done = items.filter(i => i.done).length;
+  const pending = total - done;
+  document.getElementById('summary-total').textContent = '今日事项: ' + total;
+  document.getElementById('summary-done').textContent = '已完成: ' + done;
+  document.getElementById('summary-pending').textContent = '待完成: ' + pending;
+}
+
+function renderTaskList() {
+  const container = document.getElementById('task-list');
+  const items = getItems(state.currentDate);
+
+  if (items.length === 0) {
+    container.innerHTML =
+      '<div class="empty-state">' +
+        '<div class="empty-state-icon">📋</div>' +
+        '<div class="empty-state-text">这一天还没有安排事项</div>' +
+      '</div>';
+    return;
+  }
+
+  const sorted = [...items].sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    return new Date(b.createdAt) - new Date(a.createdAt);
+  });
+
+  container.innerHTML = sorted.map(item => renderTaskItem(item)).join('');
+}
+
+function renderTaskItem(item) {
+  const dateKey = state.currentDate;
+  return (
+    '<div class="task-item' + (item.done ? ' done' : '') + '" data-id="' + item.id + '">' +
+      '<div class="task-check" data-action="toggle" title="切换完成状态"></div>' +
+      '<div class="task-body">' +
+        '<div class="task-title">' + escapeHtml(item.title) + '</div>' +
+        (item.content ? '<div class="task-content">' + escapeHtml(item.content) + '</div>' : '') +
+      '</div>' +
+      '<div class="task-actions">' +
+        '<button class="task-btn task-btn-edit" data-action="edit" title="编辑">✏️</button>' +
+        '<button class="task-btn task-btn-delete" data-action="delete" title="删除">🗑️</button>' +
+      '</div>' +
+    '</div>'
+  );
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ===== HANDLERS =====
+function handleAdd() {
+  const titleInput = document.getElementById('input-title');
+  const contentInput = document.getElementById('input-content');
+  const title = titleInput.value.trim();
+  if (!title) {
+    showToast('请输入事项标题');
+    titleInput.focus();
+    return;
+  }
+  addItem(state.currentDate, title, contentInput.value);
+  titleInput.value = '';
+  contentInput.value = '';
+  titleInput.focus();
+}
+
+function handleEdit(id) {
+  const items = getItems(state.currentDate);
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  state.editingId = id;
+  document.getElementById('edit-title').value = item.title;
+  document.getElementById('edit-content').value = item.content || '';
+  document.getElementById('edit-overlay').classList.remove('hidden');
+  document.getElementById('edit-title').focus();
+}
+
+function handleEditSave() {
+  if (!state.editingId) return;
+  const title = document.getElementById('edit-title').value.trim();
+  if (!title) {
+    showToast('请输入事项标题');
+    document.getElementById('edit-title').focus();
+    return;
+  }
+  updateItem(state.currentDate, state.editingId, {
+    title: title,
+    content: document.getElementById('edit-content').value.trim(),
+  });
+  handleEditCancel();
+}
+
+function handleEditCancel() {
+  state.editingId = null;
+  document.getElementById('edit-overlay').classList.add('hidden');
+}
+
+function handleDelete(id) {
+  const items = getItems(state.currentDate);
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  if (confirm('确定要删除「' + item.title + '」吗？')) {
+    deleteItem(state.currentDate, id);
+  }
+}
+
+function handleToggle(id) {
+  toggleItemDone(state.currentDate, id);
+}
+
+// ===== EVENT DELEGATION =====
+document.getElementById('task-list').addEventListener('click', function(e) {
+  const actionEl = e.target.closest('[data-action]');
+  if (!actionEl) return;
+  const itemEl = actionEl.closest('.task-item');
+  if (!itemEl) return;
+  const id = itemEl.dataset.id;
+  const action = actionEl.dataset.action;
+  if (action === 'toggle') handleToggle(id);
+  else if (action === 'edit') handleEdit(id);
+  else if (action === 'delete') handleDelete(id);
+});
+
+// ===== MODAL OVERLAY CLICK =====
+document.getElementById('edit-overlay').addEventListener('click', function(e) {
+  if (e.target === this) handleEditCancel();
+});
+
+// ===== KEYBOARD SHORTCUTS =====
+document.addEventListener('keydown', function(e) {
+  if (!document.getElementById('edit-overlay').classList.contains('hidden')) {
+    if (e.key === 'Escape') handleEditCancel();
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      handleEditSave();
+    }
+    return;
+  }
+
+  if (e.key === 'Escape') {
+    document.getElementById('input-title').blur();
+    document.getElementById('input-content').blur();
+  }
+});
+
+document.getElementById('input-title').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    handleAdd();
+  }
+});
+
+// ===== INIT =====
+function init() {
+  loadAllData();
+  state.currentDate = getTodayKey();
+  document.getElementById('date-picker').value = state.currentDate;
+
+  // Bind events
+  document.getElementById('btn-prev').addEventListener('click', goPrevDay);
+  document.getElementById('btn-next').addEventListener('click', goNextDay);
+  document.getElementById('btn-today').addEventListener('click', goToToday);
+  document.getElementById('btn-add').addEventListener('click', handleAdd);
+  document.getElementById('btn-edit-save').addEventListener('click', handleEditSave);
+  document.getElementById('btn-edit-cancel').addEventListener('click', handleEditCancel);
+  document.getElementById('date-picker').addEventListener('change', function(e) {
+    if (e.target.value) goToDate(e.target.value);
+  });
+  document.getElementById('date-display').addEventListener('click', function() {
+    document.getElementById('date-picker').showPicker();
+  });
+
+  render();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

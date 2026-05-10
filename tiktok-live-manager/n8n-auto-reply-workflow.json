@@ -1,0 +1,247 @@
+{
+  "name": "TikTok Cross-Border Auto-Reply (FAQ + DeepSeek AI)",
+  "nodes": [
+    {
+      "id": "webhook",
+      "name": "1. Receive Message",
+      "type": "n8n-nodes-base.webhook",
+      "position": [250, 300],
+      "parameters": {
+        "path": "tiktok-auto-reply",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "normalize",
+      "name": "2. Normalize Input",
+      "type": "n8n-nodes-base.set",
+      "position": [450, 300],
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "buyer_name", "value": "={{ $json.buyer_name || $json.buyerName || 'Valued Customer' }}" },
+            { "name": "message_text", "value": "={{ $json.message_text || $json.messageText || $json.text || '' }}" },
+            { "name": "buyer_id", "value": "={{ $json.buyer_id || $json.buyerId || $json.user_id || '' }}" },
+            { "name": "conversation_id", "value": "={{ $json.conversation_id || $json.conversationId || $json.thread_id || '' }}" },
+            { "name": "shop_region", "value": "={{ $json.shop_region || $json.region || 'US' }}" },
+            { "name": "message_id", "value": "={{ $json.message_id || $json.messageId || '' }}" },
+            { "name": "timestamp", "value": "={{ $json.timestamp || $now.toISOString() }}" },
+            { "name": "conversation_history", "value": "={{ $json.conversation_history || [] }}" },
+            { "name": "deepseek_api_key", "value": "={{ $json.deepseek_api_key || '' }}" },
+            { "name": "deepseek_api_url", "value": "={{ $json.deepseek_api_url || 'https://api.deepseek.com/v1' }}" },
+            { "name": "ai_temperature", "value": "={{ $json.ai_temperature || 0.7 }}" },
+            { "name": "ai_max_tokens", "value": "={{ $json.ai_max_tokens || 500 }}" },
+            { "name": "ai_model", "value": "={{ $json.ai_model || 'deepseek-chat' }}" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "langDetect",
+      "name": "3. Language Detect",
+      "type": "n8n-nodes-base.code",
+      "position": [650, 300],
+      "parameters": {
+        "jsCode": "const msg = ($input.first().json.message_text || '').toLowerCase().trim();\nlet lang = 'en';\n\nconst hasChinese = /[\\u4e00-\\u9fff]/.test(msg);\nconst hasThai = /[\\u0e00-\\u0e7f]/.test(msg);\n\nconst esKeywords = /\\b(hola|gracias|precio|env[ií]o|cu[aá]nto|pedido|devoluci[oó]n|talla|color|ayuda)\\b/i;\nconst msKeywords = /\\b(saya|nak|berapa|harga|penghantaran|pesanan|warna|saiz|tolong|terima|kasih|boleh)\\b/i;\nconst viKeywords = /\\b(t[oô]i|xin|ch[àa]o|gi[áa]|bao|nhi[êe]u|giao|h[àa]ng|trả|m[àa]u|k[íi]ch|thước|vận|chuyển)\\b/i;\nconst idKeywords = /\\b(saya|harga|berapa|kirim|pesanan|warna|ukuran|tolong|terima|bisa)\\b/i;\n\nif (!msg) {\n  lang = 'en';\n} else if (hasChinese) {\n  lang = 'zh';\n} else if (hasThai) {\n  lang = 'th';\n} else if (esKeywords.test(msg)) {\n  lang = 'es';\n} else if (msKeywords.test(msg)) {\n  lang = 'ms';\n} else if (viKeywords.test(msg)) {\n  lang = 'vi';\n} else if (idKeywords.test(msg)) {\n  lang = 'id';\n}\n\nreturn { json: { ...$input.first().json, lang: lang, sheet_tab: lang } };"
+      }
+    },
+    {
+      "id": "faqRead",
+      "name": "4. Read FAQ Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [850, 300],
+      "parameters": {
+        "operation": "read",
+        "sheetId": "YOUR_FAQ_SHEET_ID",
+        "range": "={{ $json.sheet_tab || 'en' }}!A:D",
+        "options": {}
+      }
+    },
+    {
+      "id": "faqMatch",
+      "name": "5. Keyword Match",
+      "type": "n8n-nodes-base.code",
+      "position": [1050, 300],
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\n// items[0] is the trigger item (original webhook data merged through)\n// items[1..N] are rows from the FAQ sheet\nconst firstItem = items[0]?.json || {};\nconst messageText = (firstItem.message_text || '').toLowerCase().trim();\nconst buyerName = firstItem.buyer_name || 'Valued Customer';\nconst region = firstItem.shop_region || 'US';\n\nlet bestMatch = null;\nlet bestScore = 0;\n\nfor (let i = 0; i < items.length; i++) {\n  const row = items[i].json;\n  const keywords = (row.keyword || row.keywords || '').toLowerCase().split(',').map(k => k.trim()).filter(Boolean);\n  const priority = parseInt(row.priority || '0', 10);\n  \n  for (const kw of keywords) {\n    if (kw && messageText.includes(kw)) {\n      const matchScore = kw.length + (priority * 10);\n      if (matchScore > bestScore) {\n        bestScore = matchScore;\n        bestMatch = {\n          faq_reply: row.reply || '',\n          faq_category: row.category || 'general',\n          matched_keyword: kw\n        };\n      }\n    }\n  }\n}\n\nconst result = { ...firstItem };\nif (bestMatch) {\n  result.faq_reply = bestMatch.faq_reply\n    .replace(/\\{buyer_name\\}/g, buyerName)\n    .replace(/\\{region\\}/g, region);\n  result.faq_category = bestMatch.faq_category;\n  result.matched_keyword = bestMatch.matched_keyword;\n  result.reply_source = 'faq';\n} else {\n  result.faq_reply = '';\n  result.reply_source = 'ai_fallback';\n}\n\nreturn { json: result };"
+      }
+    },
+    {
+      "id": "faqCheck",
+      "name": "6. FAQ Hit?",
+      "type": "n8n-nodes-base.if",
+      "position": [1250, 300],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "faqHitCheck",
+              "leftValue": "={{ $json.reply_source }}",
+              "rightValue": "faq",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "formatFaq",
+      "name": "7a. Format FAQ Reply",
+      "type": "n8n-nodes-base.set",
+      "position": [1450, 180],
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "final_reply", "value": "={{ 'Hi ' + $json.buyer_name + ',\\n\\n' + $json.faq_reply + '\\n\\nBest regards,\\nYour Shop Team' }}" },
+            { "name": "reply_source", "value": "faq" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "logFaq",
+      "name": "10a. Log FAQ Reply",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [1650, 180],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "YOUR_LOG_SHEET_ID",
+        "range": "Log!A:K",
+        "options": {}
+      }
+    },
+    {
+      "id": "respondFaq",
+      "name": "11a. Respond FAQ",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [1850, 180],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $json.final_reply, source: $json.reply_source, lang: $json.lang, conversation_id: $json.conversation_id, timestamp: $json.timestamp }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "buildAiPrompt",
+      "name": "7b. Build AI Prompt",
+      "type": "n8n-nodes-base.code",
+      "position": [1450, 480],
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nconst products = [\n  { name: 'Hyaluronic Acid Serum', sku: 'HAS-001', price: '$29.99', category: 'Beauty', region: 'US', desc: 'High-concentration hyaluronic acid serum for all skin types' },\n  { name: 'Collagen Face Mask 10pcs', sku: 'COL-002', price: '$19.99', category: 'Beauty', region: 'US', desc: 'Hydrating collagen face mask set' },\n  { name: 'Wireless Bluetooth Earbuds', sku: 'BT-003', price: '$49.99', category: 'Electronics', region: 'US', desc: 'ANC wireless earbuds, 24hr battery life' },\n  { name: 'Smart Fitness Tracker', sku: 'FT-004', price: '$39.99', category: 'Electronics', region: 'US', desc: 'Heart rate monitor, step counter, sleep analysis' },\n  { name: 'Premium Hijab', sku: 'SC-005', price: '$14.99', category: 'Fashion', region: 'MY', desc: 'High quality soft fabric, multiple colors' },\n  { name: 'Mexican Hot Sauce Gift Box', sku: 'SAU-006', price: '$24.99', category: 'Food', region: 'MX', desc: '6-flavor hot sauce gift set' },\n  { name: 'Portable Ring Light', sku: 'LIGHT-007', price: '$15.99', category: 'Electronics', region: 'US', desc: '3-level brightness, essential for streaming' },\n  { name: 'Thai Herbal Massage Oil', sku: 'OIL-008', price: '$12.99', category: 'Beauty', region: 'TH', desc: 'Natural herbal formula, muscle relaxation' }\n];\n\nconst shippingInfo = {\n  US: 'Standard shipping 5-10 business days. Express shipping 2-4 business days available. Free shipping on orders over $50.',\n  UK: 'Standard delivery 7-12 business days. Free shipping on orders over GBP 30.',\n  MY: 'Standard delivery 3-7 business days within West Malaysia. East Malaysia 5-10 days.',\n  MX: 'Standard delivery 5-10 business days via local courier. Free shipping on orders over MXN 500.',\n  TH: 'Standard delivery 3-5 business days. COD available.',\n  ID: 'Standard delivery 5-8 business days. Free shipping on orders over IDR 300,000.',\n  VN: 'Standard delivery 3-7 business days. COD available nationwide.'\n};\n\nconst returnPolicy = '30-day return policy for unopened items. Buyer pays return shipping unless item is defective. Refund processed within 7 business days after receiving returned item.';\n\nconst lang = data.lang || 'en';\nconst region = data.shop_region || 'US';\nconst buyerName = data.buyer_name || 'Customer';\nconst messageText = data.message_text || '';\n\nconst regionProducts = products.filter(p => p.region === region);\nif (regionProducts.length === 0) regionProducts.push(products[0]);\nconst productList = regionProducts.map(p => `- ${p.name} (${p.category}): ${p.price} -- ${p.desc}`).join('\\n');\nconst shipping = shippingInfo[region] || shippingInfo['US'];\n\nconst systemPrompts = {\n  en: `You are a professional ecommerce customer service agent for a TikTok Shop cross-border store. Reply in English only, under 500 characters, warm and professional. Do not guarantee exact delivery dates.\\n\\nStore info:\\nProducts: ${productList}\\nShipping: ${shipping}\\nReturn policy: ${returnPolicy}`,\n  zh: `你是TikTok Shop跨境电商的专业客服。仅用中文回复，保持在300字以内，热情友好但专业。不要保证具体的到货日期。\\n\\n店铺信息：\\n产品：${productList}\\n物流：${shipping}\\n退换政策：${returnPolicy}`,\n  es: `Eres un agente profesional de servicio al cliente para una tienda de TikTok Shop. Responde solo en espanol, bajo 500 caracteres, amable y profesional. No hagas promesas que no puedas cumplir.\\n\\nInformacion: Productos: ${productList}\\nEnvio: ${shipping}\\nPolitica de devolucion: ${returnPolicy}`,\n  th: `คุณคือตัวแทนบริการลูกค้าสำหรับร้าน TikTok Shop ตอบเป็นภาษาไทยเท่านั้น ไม่เกิน 500 ตัวอักษร สุภาพและมืออาชีพ อย่าสัญญาในสิ่งที่ไม่สามารถทำได้\\n\\nข้อมูลร้านค้า: สินค้า: ${productList}\\nการจัดส่ง: ${shipping}\\nนโยบายคืนสินค้า: ${returnPolicy}`,\n  ms: `Anda ialah ejen khidmat pelanggan untuk kedai TikTok Shop. Balas dalam Bahasa Melayu sahaja, bawah 500 aksara, mesra dan profesional. Jangan membuat janji yang tidak dapat ditepati.\\n\\nMaklumat kedai: Produk: ${productList}\\nPenghantaran: ${shipping}\\nPolisi pemulangan: ${returnPolicy}`,\n  vi: `Ban la nhan vien cham soc khach hang cho cua hang TikTok Shop. Tra loi bang tieng Viet, duoi 500 ky tu, than thien va chuyen nghiep. Khong hua nhung gi khong the thuc hien.\\n\\nThong tin cua hang: San pham: ${productList}\\nVan chuyen: ${shipping}\\nChinh sach doi tra: ${returnPolicy}`,\n  id: `Anda adalah agen layanan pelanggan untuk toko TikTok Shop. Balas dalam Bahasa Indonesia saja, di bawah 500 karakter, ramah dan profesional. Jangan membuat janji yang tidak bisa ditepati.\\n\\nInformasi toko: Produk: ${productList}\\nPengiriman: ${shipping}\\nKebijakan pengembalian: ${returnPolicy}`\n};\n\nconst systemPrompt = systemPrompts[lang] || systemPrompts['en'];\n\nlet conversationContext = '';\nif (data.conversation_history && data.conversation_history.length > 0) {\n  const history = data.conversation_history.slice(-6);\n  conversationContext = '\\n\\nConversation history:\\n' + history.map(m => `${m.role}: ${m.content}`).join('\\n');\n}\n\nconst userMessage = `Customer name: ${buyerName}\\nCustomer message: ${messageText}${conversationContext}\\n\\nPlease provide a helpful reply to this customer.`;\n\nconst apiPayload = {\n  model: data.ai_model || 'deepseek-chat',\n  messages: [\n    { role: 'system', content: systemPrompt },\n    { role: 'user', content: userMessage }\n  ],\n  temperature: parseFloat(data.ai_temperature || '0.7'),\n  max_tokens: parseInt(data.ai_max_tokens || '500', 10),\n  stream: false\n};\n\nconst apiUrl = (data.deepseek_api_url || 'https://api.deepseek.com/v1').replace(/\\/+$/, '') + '/chat/completions';\nconst apiKey = data.deepseek_api_key || '';\n\nreturn {\n  json: {\n    metadata: {\n      buyer_name: buyerName,\n      message_text: messageText,\n      buyer_id: data.buyer_id || '',\n      conversation_id: data.conversation_id || '',\n      shop_region: region,\n      message_id: data.message_id || '',\n      timestamp: data.timestamp || new Date().toISOString(),\n      lang: lang,\n      reply_source: 'ai_fallback'\n    },\n    apiUrl: apiUrl,\n    apiKey: apiKey,\n    apiBody: JSON.stringify(apiPayload)\n  }\n};"
+      }
+    },
+    {
+      "id": "callDeepSeek",
+      "name": "8. Call DeepSeek API",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1650, 480],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.apiUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $json.apiKey }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "string",
+        "body": "={{ $json.apiBody }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "postProcessAi",
+      "name": "9. Post-Process AI Reply",
+      "type": "n8n-nodes-base.code",
+      "position": [1850, 480],
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst httpResponse = items[0]?.json || {};\nconst content = httpResponse?.choices?.[0]?.message?.content || '';\n\n// Retrieve metadata from the buildAiPrompt node\nlet metadata = {};\ntry {\n  const promptNode = $('buildAiPrompt').first();\n  if (promptNode && promptNode.json && promptNode.json.metadata) {\n    metadata = promptNode.json.metadata;\n  }\n} catch(e) {}\n\nconst buyerName = metadata.buyer_name || 'Valued Customer';\nlet finalReply = '';\nlet source = 'ai';\n\nif (!content) {\n  finalReply = `Hi ${buyerName},\\n\\nThank you for your message! We have received your inquiry and will get back to you shortly. Our team is available to assist you with any questions about our products, shipping, or orders.\\n\\nBest regards,\\nYour Shop Team`;\n  source = 'fallback_error';\n} else {\n  let cleaned = content.trim();\n  cleaned = cleaned.replace(/^(Assistant|AI|Bot|Agent|客服|助手|助理):\\s*/gmi, '');\n  const hasGreeting = /^(hi|hello|dear|hey|good|您好|你好|亲爱的|嗨|hola|sawasdee|selamat|hallo|chao|hai)/gmi.test(cleaned);\n  if (!hasGreeting) {\n    cleaned = `Hi ${buyerName},\\n\\n${cleaned}`;\n  }\n  if (cleaned.length > 3000) {\n    cleaned = cleaned.substring(0, 2997) + '...';\n  }\n  finalReply = cleaned;\n  source = 'ai';\n}\n\nreturn {\n  json: {\n    conversation_id: metadata.conversation_id || '',\n    buyer_name: buyerName,\n    buyer_id: metadata.buyer_id || '',\n    message_text: metadata.message_text || '',\n    lang: metadata.lang || 'en',\n    region: metadata.shop_region || 'US',\n    reply_source: source,\n    faq_category: '',\n    matched_keyword: '',\n    final_reply: finalReply,\n    reply_length: finalReply.length,\n    timestamp: new Date().toISOString(),\n    response_time_ms: Date.now() - new Date(metadata.timestamp || Date.now()).getTime()\n  }\n};"
+      }
+    },
+    {
+      "id": "logAi",
+      "name": "10b. Log AI Reply",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [2050, 480],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "YOUR_LOG_SHEET_ID",
+        "range": "Log!A:K",
+        "options": {}
+      }
+    },
+    {
+      "id": "respondAi",
+      "name": "11b. Respond AI",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [2250, 480],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $json.final_reply, source: $json.reply_source, lang: $json.lang, conversation_id: $json.conversation_id, timestamp: $json.timestamp }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "webhook": {
+      "main": [[{ "node": "normalize", "type": "main", "index": 0 }]]
+    },
+    "normalize": {
+      "main": [[{ "node": "langDetect", "type": "main", "index": 0 }]]
+    },
+    "langDetect": {
+      "main": [[{ "node": "faqRead", "type": "main", "index": 0 }]]
+    },
+    "faqRead": {
+      "main": [[{ "node": "faqMatch", "type": "main", "index": 0 }]]
+    },
+    "faqMatch": {
+      "main": [[{ "node": "faqCheck", "type": "main", "index": 0 }]]
+    },
+    "faqCheck": {
+      "main": [
+        [{ "node": "formatFaq", "type": "main", "index": 0 }],
+        [{ "node": "buildAiPrompt", "type": "main", "index": 0 }]
+      ]
+    },
+    "formatFaq": {
+      "main": [[{ "node": "logFaq", "type": "main", "index": 0 }]]
+    },
+    "logFaq": {
+      "main": [[{ "node": "respondFaq", "type": "main", "index": 0 }]]
+    },
+    "buildAiPrompt": {
+      "main": [[{ "node": "callDeepSeek", "type": "main", "index": 0 }]]
+    },
+    "callDeepSeek": {
+      "main": [[{ "node": "postProcessAi", "type": "main", "index": 0 }]]
+    },
+    "postProcessAi": {
+      "main": [[{ "node": "logAi", "type": "main", "index": 0 }]]
+    },
+    "logAi": {
+      "main": [[{ "node": "respondAi", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {},
+  "staticData": null,
+  "tags": ["tiktok", "auto-reply", "ecommerce", "deepseek", "cross-border"],
+  "versionId": "1",
+  "active": false,
+  "createdAt": "2026-04-29T00:00:00.000Z",
+  "updatedAt": "2026-04-29T00:00:00.000Z"
+}

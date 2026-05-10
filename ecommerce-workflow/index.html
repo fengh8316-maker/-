@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电商运营工作台 — 看板 · 文案 · TikTok · 墨西哥</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="app">
+  <!-- ===== Sidebar ===== -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">🚀</div>
+      <div>
+        <h1>电商工作台</h1>
+        <span class="subtitle">看板 · 文案 · TikTok · MX</span>
+      </div>
+    </div>
+    <nav id="nav">
+      <a class="nav-item active" data-tab="kanban" onclick="switchTab('kanban')"><span class="nav-icon">📌</span> 工作看板</a>
+      <a class="nav-item" data-tab="title" onclick="switchTab('title')"><span class="nav-icon">🏷️</span> 标题生成</a>
+      <a class="nav-item" data-tab="desc" onclick="switchTab('desc')"><span class="nav-icon">📝</span> 描述生成</a>
+      <a class="nav-item" data-tab="keyword" onclick="switchTab('keyword')"><span class="nav-icon">🔑</span> 关键词工具</a>
+      <a class="nav-item" data-tab="templates" onclick="switchTab('templates')"><span class="nav-icon">📚</span> 文案模板</a>
+      <a class="nav-item" data-tab="batch" onclick="switchTab('batch')"><span class="nav-icon">📋</span> 批量生成</a>
+      <a class="nav-item" data-tab="stats" onclick="switchTab('stats')"><span class="nav-icon">📊</span> 数据统计</a>
+      <a class="nav-item" data-tab="influencer" onclick="switchTab('influencer')"><span class="nav-icon">🤝</span> 达人建联</a>
+      <a class="nav-item" data-tab="n8n" onclick="switchTab('n8n')"><span class="nav-icon">⚡</span> n8n 集成</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-progress">
+        <div class="sp-label">今日任务</div>
+        <div class="sp-bar"><div class="sp-fill" id="sideProgress"></div></div>
+        <div class="sp-text" id="sideProgressText">0%</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===== Main ===== -->
+  <main id="main-content">
+
+    <!-- ===== 1. 工作看板 ===== -->
+    <section class="tab active" id="tab-kanban">
+      <div class="page-header">
+        <h2>📌 运营工作看板</h2>
+        <p class="page-desc">管理每日运营任务，跟踪各项工作进度</p>
+        <div class="page-actions">
+          <select id="kanbanFilter" onchange="renderKanban()">
+            <option value="all">全部分类</option>
+          </select>
+          <button class="btn btn-sm" onclick="resetAllTasks()">🔄 重置</button>
+        </div>
+      </div>
+      <div class="kanban-board" id="kanbanBoard"></div>
+      <!-- Workflow -->
+      <div class="section-title">🔄 引导工作流</div>
+      <div class="workflow-card" id="workflowMini"></div>
+
+      <!-- Bot -->
+      <div class="section-title">🤖 自动执行机器人</div>
+      <div class="workflow-card" id="botPanel">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+          <button class="btn btn-primary" id="botStartBtn" onclick="botStart()">▶ 开始执行任务</button>
+          <button class="btn" id="botPauseBtn" onclick="botPause()" disabled style="opacity:0.4;">⏸ 暂停</button>
+          <button class="btn" id="botStopBtn" onclick="botStop()" disabled style="opacity:0.4;">⏹ 停止</button>
+          <button class="btn btn-sm" onclick="botViewResults()">📋 查看结果</button>
+          <button class="btn btn-sm" onclick="botClearLog()">🗑 清除日志</button>
+          <span id="botStatus" style="font-size:13px;color:var(--gray-500);">就绪</span>
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>执行设置</label>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            <label style="font-size:12px;color:var(--gray-500);display:flex;align-items:center;gap:4px;font-weight:400;">
+              <input type="checkbox" id="botAutoGen" checked> 自动生成文案
+            </label>
+            <label style="font-size:12px;color:var(--gray-500);display:flex;align-items:center;gap:4px;font-weight:400;">
+              <input type="checkbox" id="botAutoMove" checked> 完成后自动移至完成栏
+            </label>
+            <label style="font-size:12px;color:var(--gray-500);display:flex;align-items:center;gap:4px;font-weight:400;">
+              <input type="checkbox" id="botStoreResult" checked> 保存生成结果
+            </label>
+          </div>
+        </div>
+        <div id="botLog" style="background:var(--gray-50);border:1px solid var(--gray-200);border-radius:6px;padding:10px;max-height:180px;overflow-y:auto;font-size:12px;font-family:monospace;line-height:1.6;color:var(--gray-500);">
+          <div style="color:var(--gray-400);">等待启动...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 2. 标题生成 ===== -->
+    <section class="tab" id="tab-title">
+      <div class="page-header">
+        <h2>🏷️ 商品标题生成器</h2>
+        <p class="page-desc">支持 Amazon · Shopee · Lazada · TikTok · Mercado Libre 多平台</p>
+      </div>
+      <div class="panel-grid">
+        <div class="panel panel-input">
+          <div class="panel-body">
+            <div class="form-group"><label>产品名称 <span class="req">*</span></label><input type="text" id="t_product" placeholder="例: Wireless Bluetooth Headphones" oninput="genTitle()"></div>
+            <div class="form-group"><label>核心卖点 <span class="hint">逗号分隔</span></label><input type="text" id="t_features" placeholder="例: Noise Cancelling, 30H Battery, Comfort" oninput="genTitle()"></div>
+            <div class="form-row">
+              <div class="form-group"><label>品牌</label><input type="text" id="t_brand" placeholder="可选" oninput="genTitle()"></div>
+              <div class="form-group"><label>平台</label>
+                <select id="t_platform" onchange="genTitle()">
+                  <optgroup label="北美"><option value="amazon_us">Amazon US</option><option value="amazon_mx">Amazon Mexico</option><option value="tiktok_us">TikTok US</option><option value="mercadolibre">Mercado Libre MX</option></optgroup>
+                  <optgroup label="东南亚"><option value="shopee_my">Shopee Malaysia</option><option value="shopee_mx">Shopee Mexico</option><option value="lazada">Lazada</option><option value="tiktok_my">TikTok MY</option></optgroup>
+                  <optgroup label="通用"><option value="general">通用</option></optgroup>
+                </select>
+              </div>
+            </div>
+            <div class="form-group"><label>风格</label><div class="tag-group" id="t_styleGroup"><span class="tag active" data-v="standard" onclick="tagPick(this,'t_style')">标准</span><span class="tag" data-v="luxury" onclick="tagPick(this,'t_style')">高端</span><span class="tag" data-v="promo" onclick="tagPick(this,'t_style')">促销</span><span class="tag" data-v="simple" onclick="tagPick(this,'t_style')">简洁</span><span class="tag" data-v="trendy" onclick="tagPick(this,'t_style')">潮流</span></div><input type="hidden" id="t_style" value="standard"></div>
+          </div>
+        </div>
+        <div class="panel panel-result">
+          <div class="panel-header"><h3>标题结果</h3><button class="btn btn-sm" onclick="copyAll('title')">📋 复制全部</button></div>
+          <div class="panel-body" id="titleResults"><div class="empty-state">输入产品信息后自动生成</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 3. 描述生成 ===== -->
+    <section class="tab" id="tab-desc">
+      <div class="page-header"><h2>📝 产品描述生成器</h2><p class="page-desc">支持多平台、多语言、多种语气</p></div>
+      <div class="panel-grid">
+        <div class="panel panel-input">
+          <div class="panel-body">
+            <div class="form-group"><label>产品名称 <span class="req">*</span></label><input type="text" id="d_product" placeholder="产品名称" oninput="genDesc()"></div>
+            <div class="form-group"><label>卖点列表 <span class="hint">每行一个</span></label><textarea id="d_features" rows="4" placeholder="Feature 1&#10;Feature 2&#10;Feature 3" oninput="genDesc()"></textarea></div>
+            <div class="form-group"><label>使用场景</label><input type="text" id="d_scene" placeholder="例: Commute, Gym, Office" oninput="genDesc()"></div>
+            <div class="form-row">
+              <div class="form-group"><label>平台</label><select id="d_platform" onchange="genDesc()"><option value="amazon">Amazon</option><option value="shopee">Shopee</option><option value="lazada">Lazada</option><option value="tiktok">TikTok Shop</option><option value="mercadolibre">Mercado Libre</option></select></div>
+              <div class="form-group"><label>语言</label><select id="d_lang" onchange="genDesc()"><option value="en">English</option><option value="es">Español (MX)</option><option value="zh">中文</option><option value="ms">Bahasa Melayu</option></select></div>
+            </div>
+            <div class="form-group"><label>语气</label><div class="tag-group" id="d_toneGroup"><span class="tag active" data-v="formal" onclick="tagPick(this,'d_tone')">正式</span><span class="tag" data-v="friendly" onclick="tagPick(this,'d_tone')">亲切</span><span class="tag" data-v="promo" onclick="tagPick(this,'d_tone')">促销</span><span class="tag" data-v="trendy" onclick="tagPick(this,'d_tone')">潮流</span></div><input type="hidden" id="d_tone" value="formal"></div>
+          </div>
+        </div>
+        <div class="panel panel-result">
+          <div class="panel-header"><h3>描述结果</h3><button class="btn btn-sm" onclick="copyAll('desc')">📋 复制全部</button></div>
+          <div class="panel-body" id="descResults"><div class="empty-state">输入产品信息后自动生成</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 4. 关键词工具 ===== -->
+    <section class="tab" id="tab-keyword">
+      <div class="page-header"><h2>🔑 关键词拓展工具</h2><p class="page-desc">中英文 + 西班牙语关键词拓展</p></div>
+      <div class="panel-grid">
+        <div class="panel panel-input">
+          <div class="panel-body">
+            <div class="form-group"><label>核心词 <span class="req">*</span></label><input type="text" id="k_core" placeholder="例: wireless earphone / audífonos" oninput="genKeywords()"></div>
+            <div class="form-group"><label>相关词 <span class="hint">逗号分隔</span></label><input type="text" id="k_related" placeholder="例: bluetooth, noise cancelling, sports" oninput="genKeywords()"></div>
+            <div class="form-row">
+              <div class="form-group"><label>平台</label><select id="k_platform" onchange="genKeywords()"><option value="amazon">Amazon</option><option value="shopee">Shopee</option><option value="lazada">Lazada</option><option value="tiktok">TikTok</option><option value="mercadolibre">Mercado Libre</option><option value="general">通用</option></select></div>
+              <div class="form-group"><label>语言</label><select id="k_lang" onchange="genKeywords()"><option value="en">English</option><option value="es">Español</option><option value="zh">中文</option></select></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel panel-result">
+          <div class="panel-header"><h3>关键词列表</h3><button class="btn btn-sm" onclick="copyAll('keyword')">📋 复制全部</button></div>
+          <div class="panel-body" id="keywordResults"><div class="empty-state">输入核心词后自动拓展</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 5. 文案模板 ===== -->
+    <section class="tab" id="tab-templates">
+      <div class="page-header"><h2>📚 文案模板库</h2><p class="page-desc">各平台优秀文案框架，可直接套用</p></div>
+      <div class="template-filters" id="tplFilters"><span class="tag active" data-f="all" onclick="filterTpl(this,'all')">全部</span></div>
+      <div class="template-grid" id="templateGrid"></div>
+    </section>
+
+    <!-- ===== 6. 批量生成 ===== -->
+    <section class="tab" id="tab-batch">
+      <div class="page-header"><h2>📋 批量生成</h2><p class="page-desc">一次处理多个产品</p></div>
+      <div class="panel-grid">
+        <div class="panel panel-input">
+          <div class="panel-body">
+            <div class="form-group"><label>产品列表 <span class="hint">每行: 名称,卖点1|卖点2</span></label><textarea id="b_list" rows="8" placeholder="Wireless Earbuds,Noise Cancelling|Comfort Fit|Long Battery&#10;Phone Case,Shockproof|Slim|Clear" oninput="genBatch()"></textarea></div>
+            <div class="form-row">
+              <div class="form-group"><label>平台</label><select id="b_platform" onchange="genBatch()"><option value="amazon">Amazon</option><option value="shopee">Shopee</option><option value="tiktok">TikTok</option><option value="mercadolibre">Mercado Libre</option></select></div>
+              <div class="form-group"><label>语言</label><select id="b_lang" onchange="genBatch()"><option value="en">English</option><option value="es">Español</option><option value="zh">中文</option></select></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel panel-result">
+          <div class="panel-header"><h3>批量结果</h3><button class="btn btn-sm" onclick="copyAll('batch')">📋 复制全部</button></div>
+          <div class="panel-body" id="batchResults"><div class="empty-state">输入产品列表后自动生成</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 7. 数据统计 ===== -->
+    <section class="tab" id="tab-stats">
+      <div class="page-header"><h2>📊 运营数据统计</h2><p class="page-desc">任务完成概览与分类进度</p><div class="page-actions"><button class="btn btn-sm" onclick="exportReport()">📤 导出报告</button></div></div>
+      <div class="stats-grid" id="statsGrid"></div>
+    </section>
+
+    <!-- ===== 8. 达人建联 ===== -->
+    <section class="tab" id="tab-influencer">
+      <div class="page-header">
+        <h2>🤝 跨境达人建联</h2>
+        <p class="page-desc">墨西哥本土店 · 达人管理 · 产品库 · 合作追踪</p>
+      </div>
+
+      <!-- Sub Navigation -->
+      <div class="inf-subnav" id="infSubnav">
+        <span class="inf-subitem active" data-sub="influencers" onclick="switchInfSub('influencers')">🤝 达人列表</span>
+        <span class="inf-subitem" data-sub="products" onclick="switchInfSub('products')">📦 产品库</span>
+        <span class="inf-subitem" data-sub="collab" onclick="switchInfSub('collab')">🔗 合作看板</span>
+      </div>
+
+      <!-- ===== Sub: 达人列表 ===== -->
+      <div class="inf-sub active" id="infSub-influencers">
+        <div class="inf-stats" id="infStats"></div>
+        <div class="inf-toolbar">
+          <div class="inf-search">
+            <input type="text" id="infSearch" placeholder="🔍 搜索达人名称、平台、领域..." oninput="renderInfluencers()">
+          </div>
+          <div class="inf-filters">
+            <select id="infPlatformFilter" onchange="renderInfluencers()">
+              <option value="all">全平台</option>
+            </select>
+            <select id="infStatusFilter" onchange="renderInfluencers()">
+              <option value="all">全部状态</option>
+            </select>
+            <button class="btn btn-primary" onclick="openInfModal()">➕ 添加达人</button>
+          </div>
+        </div>
+        <div class="inf-grid" id="infGrid"><div class="empty-state" style="grid-column:1/-1;">暂无达人数据，点击"添加达人"开始建联</div></div>
+      </div>
+
+      <!-- ===== Sub: 产品库 ===== -->
+      <div class="inf-sub" id="infSub-products">
+        <div class="inf-stats" id="prodStats"></div>
+        <div class="inf-toolbar">
+          <div class="inf-search">
+            <input type="text" id="prodSearch" placeholder="🔍 搜索产品名称、SKU、品类..." oninput="renderProducts()">
+          </div>
+          <div class="inf-filters">
+            <select id="prodPlatformFilter" onchange="renderProducts()">
+              <option value="all">全平台</option>
+            </select>
+            <select id="prodStatusFilter" onchange="renderProducts()">
+              <option value="all">全部状态</option>
+            </select>
+            <button class="btn btn-primary" onclick="openProdModal()">➕ 添加产品</button>
+          </div>
+        </div>
+        <div class="prod-grid" id="prodGrid"><div class="empty-state" style="grid-column:1/-1;">暂无产品数据，添加你的墨西哥店铺产品</div></div>
+      </div>
+
+      <!-- ===== Sub: 合作看板 ===== -->
+      <div class="inf-sub" id="infSub-collab">
+        <div class="inf-stats" id="collabStats"></div>
+        <div class="collab-board" id="collabBoard"><div class="empty-state">暂无合作数据，先在达人详情中关联产品</div></div>
+      </div>
+    </section>
+
+    <!-- ===== 9. n8n 工作流集成 ===== -->
+    <section class="tab" id="tab-n8n">
+      <div class="page-header">
+        <h2>⚡ n8n 工作流集成</h2>
+        <p class="page-desc">连接 n8n 自动化平台，将工作台事件推送到你的工作流</p>
+      </div>
+      <div class="n8n-status" id="n8nStatus">
+        <div class="n8n-status-icon">⏹</div>
+        <div class="n8n-status-info">
+          <div class="n8n-status-title">未连接</div>
+          <div class="n8n-status-desc">配置 Webhook URL 后即可推送事件到 n8n</div>
+        </div>
+      </div>
+      <div class="panel" style="margin-bottom:18px;">
+        <div class="panel-header"><h3>🔗 Webhook 配置</h3><span style="font-size:11px;color:var(--gray-400);">事件 → Webhook URL</span></div>
+        <div class="panel-body">
+          <div class="form-row">
+            <div class="form-group"><label>n8n 服务器地址</label><input type="text" id="n8nHost" placeholder="http://localhost:5678" onchange="saveN8nConfig()"></div>
+            <div class="form-group"><label>API Key <span class="hint">可选</span></label><input type="password" id="n8nApiKey" placeholder="n8n API Key" onchange="saveN8nConfig()"></div>
+          </div>
+          <div style="font-size:12px;color:var(--gray-400);margin-bottom:10px;">事件发生时自动推送 JSON 到对应 Webhook</div>
+          <div id="n8nWebhookList"></div>
+          <button class="btn btn-sm btn-primary" onclick="n8nTestConnection()" style="margin-top:8px;">📡 测试连接</button>
+          <span id="n8nTestResult" style="font-size:12px;margin-left:8px;"></span>
+        </div>
+      </div>
+      <div class="panel" style="margin-bottom:18px;">
+        <div class="panel-header"><h3>📡 推送记录</h3><button class="btn btn-sm" onclick="n8nClearLog()">🗑 清空</button></div>
+        <div class="panel-body" id="n8nLog" style="max-height:150px;overflow-y:auto;font-size:12px;font-family:monospace;line-height:1.8;color:var(--gray-500);"><div style="color:var(--gray-400);">暂无记录</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><h3>📦 预设工作流模板</h3><span style="font-size:11px;color:var(--gray-400);">下载 JSON 后导入 n8n</span></div>
+        <div class="panel-body" id="n8nTemplates"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ===== 达人建联 - 编辑弹窗 ===== -->
+<div class="modal-overlay" id="infModal" style="display:none;" onclick="closeInfModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 id="infModalTitle">添加达人</h3>
+      <button class="modal-close" onclick="closeInfModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>达人名称 <span class="req">*</span></label><input type="text" id="infName" placeholder="达人姓名/昵称"></div>
+        <div class="form-group"><label>平台 <span class="req">*</span></label>
+          <select id="infPlatform"><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="youtube">YouTube</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="other">其他</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>用户名/链接</label><input type="text" id="infHandle" placeholder="@username 或 主页链接"></div>
+        <div class="form-group"><label>粉丝数</label><input type="text" id="infFollowers" placeholder="例: 10K / 100K / 1M"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>领域/品类</label><input type="text" id="infNiche" placeholder="例: 美妆、3C数码、家居"></div>
+        <div class="form-group"><label>联系方式</label><input type="text" id="infContact" placeholder="Email / WhatsApp / 微信"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>状态</label>
+          <select id="infStatus">
+            <option value="pending">待联系</option>
+            <option value="contacted">已联系</option>
+            <option value="replied">已回复</option>
+            <option value="negotiating">洽谈中</option>
+            <option value="collaborated">已合作</option>
+            <option value="unsuitable">不适合</option>
+          </select>
+        </div>
+        <div class="form-group"><label>标签</label><input type="text" id="infTags" placeholder="逗号分隔，例: 墨西哥,美妆,头部"></div>
+      </div>
+      <div class="form-group"><label>备注</label><textarea id="infNotes" rows="3" placeholder="关于这位达人的备注信息..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeInfModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveInf()">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 达人建联 - 详情弹窗 ===== -->
+<div class="modal-overlay" id="infDetailModal" style="display:none;" onclick="closeInfDetail(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 id="infDetailTitle">达人详情</h3>
+      <button class="modal-close" onclick="closeInfDetail()">✕</button>
+    </div>
+    <div class="modal-body" id="infDetailBody">
+      <div id="infDetailContent"></div>
+    </div>
+    <div class="modal-footer" id="infDetailFooter"></div>
+  </div>
+</div>
+
+<!-- ===== 产品库 - 编辑弹窗 ===== -->
+<div class="modal-overlay" id="prodModal" style="display:none;" onclick="closeProdModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 id="prodModalTitle">添加产品</h3>
+      <button class="modal-close" onclick="closeProdModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>产品名称 <span class="req">*</span></label><input type="text" id="prodName" placeholder="例: Audífonos Inalámbricos Bluetooth"></div>
+        <div class="form-group"><label>平台 <span class="req">*</span></label>
+          <select id="prodPlatform">
+            <option value="mercadolibre">🇲🇽 Mercado Libre MX</option>
+            <option value="tiktokmx">🎵 TikTok Shop MX</option>
+            <option value="shopee_mx">🛒 Shopee MX</option>
+            <option value="amazon_mx">📦 Amazon Mexico</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>SKU / Listing ID</label><input type="text" id="prodSku" placeholder="例: MLM-1234567890"></div>
+        <div class="form-group"><label>价格 (MXN)</label><input type="text" id="prodPrice" placeholder="例: $399"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>品类</label><input type="text" id="prodCategory" placeholder="例: 电子、美妆、家居"></div>
+        <div class="form-group"><label>状态</label>
+          <select id="prodStatus">
+            <option value="active">在售</option>
+            <option value="inactive">下架</option>
+            <option value="draft">草稿</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>产品链接</label><input type="text" id="prodLink" placeholder="产品页面的完整链接"></div>
+      <div class="form-group"><label>备注</label><textarea id="prodNotes" rows="3" placeholder="产品卖点、适合的达人类型等..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeProdModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveProd()">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== 智能工作助手 ===== -->
+<!-- Chat Bubble -->
+<button id="asstBubble" onclick="toggleAssistant()" title="打开工作助手">
+  <span id="asstBubbleIcon">💬</span>
+</button>
+
+<!-- Chat Panel -->
+<div id="asstPanel">
+  <div id="asstHeader">
+    <div>
+      <span id="asstTitle">🤖 工作助手</span>
+      <span id="asstStatus">在线</span>
+    </div>
+    <button id="asstCloseBtn" onclick="toggleAssistant()">─</button>
+  </div>
+  <div id="asstQuickReplies" class="asst-qr-list">
+    <span class="asst-qr" onclick="asstSendQuick('帮我看看今天的待办任务')">📋 看任务</span>
+    <span class="asst-qr" onclick="asstSendQuick('帮我生成蓝牙耳机的标题')">🏷️ 写标题</span>
+    <span class="asst-qr" onclick="asstSendQuick('打开产品库')">📦 产品库</span>
+    <span class="asst-qr" onclick="asstSendQuick('帮我写一段TikTok墨西哥的西班牙语描述')">📝 写描述</span>
+    <span class="asst-qr" onclick="asstSendQuick('添加一个新达人')">🤝 加达人</span>
+  </div>
+  <div id="asstMessages">
+    <div class="asst-msg asst-bot">
+      <div class="asst-msg-avatar">🤖</div>
+      <div class="asst-msg-content">
+        <div class="asst-msg-text">你好！我是你的电商工作助手 🚀<br>可以帮你：<br>• 生成标题/描述/关键词<br>• 管理看板任务<br>• 管理达人和产品<br>• 切换到各个工具<br><br>直接输入需求或点上面的快捷操作👇</div>
+      </div>
+    </div>
+  </div>
+  <div id="asstInputBar">
+    <input type="text" id="asstInput" placeholder="输入需求，例如：帮我生成无线耳机的标题..." onkeydown="asstHandleKey(event)">
+    <button id="asstSendBtn" onclick="asstSend()">发送</button>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+</body>
+</html>

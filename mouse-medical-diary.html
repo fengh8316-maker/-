@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>老鼠学医日记</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #fce4ec, #f3e5f5);
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            user-select: none;
+        }
+        h1 {
+            font-size: 32px;
+            color: #6a1b9a;
+            margin-bottom: 48px;
+            text-shadow: 0 2px 8px rgba(106, 27, 154, .15);
+        }
+        .mouse-btn {
+            padding: 20px 60px;
+            font-size: 28px;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(135deg, #e91e63, #9c27b0);
+            border: none;
+            border-radius: 16px;
+            cursor: pointer;
+            box-shadow: 0 6px 24px rgba(233, 30, 99, .35);
+            transition: all .2s;
+            letter-spacing: 4px;
+        }
+        .mouse-btn:hover {
+            transform: translateY(-3px) scale(1.03);
+            box-shadow: 0 10px 32px rgba(233, 30, 99, .45);
+        }
+        .mouse-btn:active {
+            transform: scale(.96);
+        }
+        .output {
+            margin-top: 40px;
+            font-size: 48px;
+            font-weight: 900;
+            color: #4a148c;
+            opacity: 0;
+            transform: scale(.5);
+            transition: all .3s cubic-bezier(.34, 1.56, .64, 1);
+            text-shadow: 0 4px 16px rgba(74, 20, 140, .2);
+        }
+        .output.show {
+            opacity: 1;
+            transform: scale(1);
+        }
+    </style>
+</head>
+<body>
+    <h1>🐭 老鼠学医日记</h1>
+    <button class="mouse-btn" onclick="showText()">老鼠</button>
+    <div class="output" id="output">我是老鼠</div>
+    <script>
+        function showText() {
+            const el = document.getElementById('output');
+            el.classList.remove('show');
+            void el.offsetWidth; // force reflow
+            el.classList.add('show');
+        }
+    </script>
+</body>
+</html>
