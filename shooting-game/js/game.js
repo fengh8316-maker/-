@@ -12,6 +12,8 @@ const ALL_UPGRADES = [
   { id: 'spd', name: '追风', desc: '移速 +15%', apply: (p) => { p.speed *= 1.15; } },
   { id: 'regen', name: '吐纳', desc: '每秒回血 +0.8', apply: (p) => { p.regen += 0.8; } },
   { id: 'spread', name: '墨影', desc: '额外发射2枚', apply: (p) => { p.spreadCount += 2; } },
+  { id: 'crit', name: '会心', desc: '暴击率 +15%', apply: (p) => { p.critChance = (p.critChance || 0) + 0.15; } },
+  { id: 'lifesteal', name: '嗜血', desc: '击杀回复3点生命', apply: (p) => { p.lifesteal = (p.lifesteal || 0) + 3; } },
 ];
 
 class Game {
